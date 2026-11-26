@@ -28,3 +28,7 @@ the time and the site's version (`VERSION`) when it was made or reworded.
   moment looks and feels, which outranks both realism and prettiness. Calm has no object
   to show, but that moment has the feeling "One less thing" means: the ease that comes
   once small blockers you didn't notice are gone.
+- 2026-11-26 02:31, 1.0.0. **Real shapes, painted light.** Forms are modelled as they really are; their light is laid
+  down in a few bands of picked colours, the way a painter would, not rendered as continuous
+  tone. The look the site is after is "kind of realistic shape with cartoony colors/shading":
+  the shape makes it believable, and the bands drop a bit of the realism.
