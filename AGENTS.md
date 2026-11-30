@@ -11,8 +11,10 @@ principle they apply. Listed in the order they were written; when two disagree o
 case, the owner decides and the winner moves up. The hook in `dev/hooks/` starts each with
 the time and the site's version (`VERSION`) when it was made or reworded.
 
-- 2026-10-22 02:03, 1.0.0. **The tool at its best, as it is.** A card shows the real tool at its best moment,
-  doing everything it can and nothing it can't, at its real size. A reader judges from a
+- 2026-11-30 02:52, 1.0.0. **The tool at its best, as it is.** A card shows the real tool at its best moment,
+  doing everything it can and nothing it can't, at its real size. Real means its features and
+  what using it is like, not its exact colours: a mild colour grade to sit in the page is fine,
+  the way another monitor or light mode would change them anyway. A reader judges from a
   still and a few seconds of clip, so a first frame undersells the tool and an enlarged
   or invented one oversells it.
 - 2026-10-22 02:03, 1.0.0. **Only the subject draws the eye.** One thing moves or stands out at a time, and it's
