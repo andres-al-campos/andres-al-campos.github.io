@@ -8,14 +8,14 @@ commit changes; `./build.sh check` runs the checks in `tests/`.
 
 ## Adding a project
 
-Append an object to the array in `assets/projects.js`. The page builds the cards from that
-array.
+Add an object to the array in `assets/projects.js`. The page builds the cards from that
+array, in its order, and the comment at its top says what each field holds.
 
 ```js
 {
   name: "Thing",
-  tagline: "One line, the pitch.",
-  blurb: "One to three sentences: what it does and why it exists.",
+  tagline: "The pitch, in two lines on a card.",
+  blurb: "The moment it's for, what it does, and the detail that shows the judgement.",
   tags: ["Swift", "SwiftUI", "macOS"],   // the platform goes in the tags
   repo: "https://github.com/andres-al-campos/Thing",
 }
