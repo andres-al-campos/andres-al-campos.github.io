@@ -5,7 +5,7 @@
 //   name      required
 //   tagline   required — the pitch, in two lines on a desktop card (about 50 characters)
 //   blurb     required — 2–4 sentences: the moment it's for, what it does, the detail that shows the judgement;
-//             feature lists stay in the README
+//             feature lists and how it works stay in the README
 //   tags      required — short, lowercase-ish; shown as chips
 //   repo      required — full URL
 //   video     optional — a short muted MP4 under img/, played while the card has attention
@@ -83,7 +83,7 @@ const PROJECTS = [
     name: "ReSign",
     tagline: "Keep your vibe-coded iOS apps from expiring.",
     blurb:
-      "Sideloaded apps stop opening when their signature runs out. ReSign watches your Xcode projects from the menu bar and reinstalls each app to your iPhone two hours before it expires. If Xcode has signed you out or your iPhone is out of reach, it says so, holds the build, and finishes it on its own once you sign back in or the phone is back.",
+      "Sideloaded apps stop opening when their signature runs out. ReSign watches your Xcode projects from the menu bar and re‑signs each app with a fresh build before it expires. If Xcode has signed you out or your iPhone is out of reach, it warns you and rebuilds the app on its own as soon as it can.",
     tags: ["Swift", "macOS"],
     repo: "https://github.com/andres-al-campos/ReSign",
     slides: [
