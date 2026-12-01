@@ -157,6 +157,9 @@ main {
 
 .more a { color: var(--amber); text-decoration: none; border-bottom: 1px solid transparent; }
 .more a:hover { border-bottom-color: currentColor; }
+.more .count { opacity: 0; transition: opacity .6s cubic-bezier(.2, .7, .3, 1); }
+.more .count.on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .more .count { transition: none; } }
 
 /* ---- rows ---- */
 
