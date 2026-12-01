@@ -4,7 +4,7 @@
 //
 //   name      required
 //   tagline   required — the pitch, in two lines on a desktop card (about 50 characters)
-//   blurb     required — 2–4 sentences: the moment it's for, what it does, the detail that shows the judgement;
+//   blurb     required — 2–4 sentences: the moment it's for, what it does, the detail that shows the judgment;
 //             feature lists and how it works stay in the README
 //   tags      required — short, lowercase-ish; shown as chips
 //   repo      required — full URL
@@ -28,7 +28,7 @@ const PROJECTS = [
     name: "Ansa",
     tagline: "Turn a big task into a next step you can do.",
     blurb:
-      "A to-do list where every task is a tree. Zoom in to focus on the steps you can do now, then zoom out to see the big picture, where each branch shows the progress of everything under it. It runs on the Mac and the iPhone, and an AI agent can work in it too.",
+      "A to-do list where every task is a tree. Zoom in to focus on the steps you can do now, then zoom out to see the big picture. Each branch shows the progress of everything under it. It runs on Mac and iPhone, and AI agents can use it too.",
     tags: ["TypeScript", "React", "Swift", "Electron", "SQLite", "MCP"],
     repo: "https://github.com/andres-al-campos/Ansa",
     video: "img/ansa.mp4",
@@ -39,7 +39,7 @@ const PROJECTS = [
     name: "Sundial",
     tagline: "Simulate a sunset indoors that ends with your day.",
     blurb:
-      "A menu bar app that controls your monitor's brightness and your Philips Hue bulbs' colours in sync, so you never have to touch a slider. During the day the screen follows the room's light through the Mac's light sensor; at night, it simulates a sunset that ends at your bedtime.",
+      "A menu bar app that controls your monitor's brightness and your Philips Hue bulbs' colors in sync, so you never have to touch a slider. During the day the screen follows the room's light through the Mac's light sensor; at night, it simulates a sunset that ends at your bedtime.",
     tags: ["Swift", "macOS", "DDC", "Philips Hue"],
     repo: "https://github.com/andres-al-campos/Sundial",
     video: "img/sundial.mp4",
@@ -108,7 +108,7 @@ const PROJECTS = [
     name: "Etymon",
     tagline: "Find the word that links a set of words.",
     blurb:
-      "Give it cat and lion and it finds the words close to both, with the path it walked to each: lion, leopard, cats. It's for word games, brainstorming, or naming the category a list belongs to. It runs a quick overlap of nearest neighbours and a deeper walk through a graph of word embeddings, then ranks every candidate by its strongest link.",
+      "Give it cat and lion and it finds the words close to both, with the path it walked to each: lion, leopard, cats. It's for word games, brainstorming, or naming the category a list belongs to. It runs a quick overlap of nearest neighbors and a deeper walk through a graph of word embeddings, then ranks every candidate by its strongest link.",
     tags: ["Python", "local server", "CLI", "embeddings", "graph search"],
     repo: "https://github.com/andres-al-campos/Etymon",
     video: "img/etymon.mp4",

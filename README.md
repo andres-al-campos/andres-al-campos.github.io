@@ -15,7 +15,7 @@ array, in its order, and the comment at its top says what each field holds.
 {
   name: "Thing",
   tagline: "The pitch, in two lines on a card.",
-  blurb: "The moment it's for, what it does, and the detail that shows the judgement.",
+  blurb: "The moment it's for, what it does, and the detail that shows the judgment.",
   tags: ["Swift", "SwiftUI", "macOS"],   // the platform goes in the tags
   repo: "https://github.com/andres-al-campos/Thing",
 }
