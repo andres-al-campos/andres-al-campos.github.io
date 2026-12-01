@@ -117,7 +117,8 @@ main {
 }
 
 /* Underline grows from the left rather than fading in — the link reads as a
-   control being engaged, not as something merely highlighted. */
+   control being engaged, not as something merely highlighted. It leaves the
+   same way, left to right, so the line never turns back on itself. */
 .links a::after {
   content: "";
   position: absolute;
@@ -126,11 +127,11 @@ main {
   background: currentColor;
   opacity: .35;
   transform: scaleX(0);
-  transform-origin: left;
+  transform-origin: right;
   transition: transform .28s cubic-bezier(.2, .7, .3, 1), opacity .28s;
 }
 
-.links a:hover::after { transform: scaleX(1); opacity: .9; }
+.links a:hover::after { transform: scaleX(1); transform-origin: left; opacity: .9; }
 .links a:focus-visible { outline: 2px solid var(--amber); outline-offset: 4px; border-radius: 3px; }
 
 /* ---- filter pill ---- */
