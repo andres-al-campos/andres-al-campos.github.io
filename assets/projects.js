@@ -97,7 +97,7 @@ const PROJECTS = [
     name: "Vault",
     tagline: "Archive a YouTube channel you love.",
     blurb:
-      "A macOS app that lets you download a YouTube channel's videos in a few clicks. Subscribe to a channel and its new uploads download on their own. Every video plays in a built-in player that picks up where you stopped.",
+      "A macOS app that shows every video on a YouTube channel and downloads the ones you want. Subscribe to a channel and its new uploads download on their own. Each video opens in its own tab in the built-in player, and every tab remembers where you left off.",
     tags: ["Rust", "Tauri", "JavaScript", "macOS", "yt-dlp"],
     repo: "https://github.com/andres-al-campos/Vault",
     video: "img/vault.mp4",
