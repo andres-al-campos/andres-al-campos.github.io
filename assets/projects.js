@@ -28,7 +28,7 @@ const PROJECTS = [
     name: "Ansa",
     tagline: "Turn a big task into a next step you can do.",
     blurb:
-      "A to-do list where every task is a tree. Zoom in on just the part in front of you, and each branch shows the progress of everything under it, so a big project stops feeling like a list that only grows. It runs on the Mac and the iPhone, and an AI agent can work in it too.",
+      "A to-do list where every task is a tree. Zoom in to focus on the steps you can do now, then zoom out to see the big picture, where each branch shows the progress of everything under it. It runs on the Mac and the iPhone, and an AI agent can work in it too.",
     tags: ["TypeScript", "React", "Swift", "Electron", "SQLite", "MCP"],
     repo: "https://github.com/andres-al-campos/Ansa",
     video: "img/ansa.mp4",
@@ -39,7 +39,7 @@ const PROJECTS = [
     name: "Sundial",
     tagline: "Simulate a sunset indoors that ends with your day.",
     blurb:
-      "A menu bar app that moves your monitor's brightness and your Philips Hue smart bulbs together, so you never have to touch a slider. By day the screen follows the room's light through the Mac's light sensor; after dark, it simulates a sunset on both that ends at your bedtime.",
+      "A menu bar app that controls your monitor's brightness and your Philips Hue bulbs' colours in sync, so you never have to touch a slider. During the day the screen follows the room's light through the Mac's light sensor; at night, it simulates a sunset that ends at your bedtime.",
     tags: ["Swift", "macOS", "DDC", "Philips Hue"],
     repo: "https://github.com/andres-al-campos/Sundial",
     video: "img/sundial.mp4",
@@ -72,7 +72,7 @@ const PROJECTS = [
     name: "Chronicle",
     tagline: "Find what you decided with Claude, months later.",
     blurb:
-      "A searchable archive of your Claude conversations, built on your own machine. Every conversation gets a short summary, and those roll up into half-month, quarter and year entries, so you can look back at what you decided six months ago. An MCP server lets Claude read it back to you, quoting what you actually said.",
+      "A searchable archive of your Claude conversations, built on your own machine. Every conversation gets a short summary, and those roll up into half-month, quarter and year entries, so you can look back at what you decided six months ago. An MCP server lets Claude read those summaries, or the exact passage when the wording matters.",
     tags: ["Python", "MCP", "browser extension"],
     repo: "https://github.com/andres-al-campos/Chronicle",
     video: "img/chronicle.mp4",
@@ -97,7 +97,7 @@ const PROJECTS = [
     name: "Vault",
     tagline: "Archive a YouTube channel you love.",
     blurb:
-      "A macOS app that downloads a whole YouTube channel, then its new videos as they're uploaded. Every video shows as a card, so you can take the whole channel or pick a few, and a record in the channel's folder means it only ever fetches what's new. Everything plays in its own player, and each video picks up where you stopped.",
+      "A macOS app that lets you download a YouTube channel's videos in a few clicks. Subscribe to a channel and its new uploads download on their own. Every video plays in a built-in player that picks up where you stopped.",
     tags: ["Rust", "Tauri", "JavaScript", "macOS", "yt-dlp"],
     repo: "https://github.com/andres-al-campos/Vault",
     video: "img/vault.mp4",
