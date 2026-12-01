@@ -83,7 +83,7 @@ const PROJECTS = [
     name: "ReSign",
     tagline: "Keep your vibe-coded iOS apps from expiring.",
     blurb:
-      "Sideloaded apps stop opening when their signature runs out, usually on the morning you need one. ReSign watches your Xcode projects from the menu bar and reinstalls each app to your iPhone two hours before it expires, so you never have to remember.",
+      "Sideloaded apps stop opening when their signature runs out. ReSign watches your Xcode projects from the menu bar and reinstalls each app to your iPhone two hours before it expires. If Xcode has signed you out or your iPhone is out of reach, it says so, holds the build, and finishes it on its own once you sign back in or the phone is back.",
     tags: ["Swift", "macOS"],
     repo: "https://github.com/andres-al-campos/ReSign",
     slides: [
