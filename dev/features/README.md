@@ -1,6 +1,6 @@
 # Portfolio features
 
-Updated 2026-10-25 12:08, at 1.0.0.
+Updated 2026-12-01 18:18, at 1.0.0.
 
 What a visitor can do on the site, how to reach it, and the calls made about it. Read
 this before adding anything: if it's already here, extend it instead of building it
@@ -9,6 +9,7 @@ again.
 | Feature | File | Platforms | Driveable headless? |
 |---|---|---|---|
 | Project cards | [cards.md](cards.md) | Desktop, phone | No check yet |
+| Hero | [hero.md](hero.md) | Desktop, phone | Yes: `./build.sh check --drives` |
 | Demo clips | [clips.md](clips.md) | Recorded on the Mac | No check yet |
 
 ## Each file has
