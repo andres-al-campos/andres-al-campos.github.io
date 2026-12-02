@@ -66,8 +66,9 @@ for (const s of SIZES) {
   await new Promise((r) => (ws.onopen = r));
   await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: s.w, height: s.h, deviceScaleFactor: 2, mobile: s.mobile });
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true });   // headless, the page never has focus otherwise
   await send('Page.navigate', { url: site });
-  const ev = async (x) => (await send('Runtime.evaluate', { returnByValue: true, expression: x })).result.value;
+  const ev = async (x, wait) => (await send('Runtime.evaluate', { returnByValue: true, awaitPromise: !!wait, expression: x })).result.value;
   let drawn = false;
   for (let i = 0; i < 150 && !drawn; i++) {
     await new Promise((r) => setTimeout(r, 100));
@@ -76,6 +77,14 @@ for (const s of SIZES) {
   // The hero's own exceptions (a shader that fails to compile throws inside the frame) reach the page's console too.
   const heroErr = await ev(`(() => { try { return document.querySelector('.newhero iframe').contentWindow.document.getElementById('hero').classList.contains('still') ? 'showing its still' : ''; } catch (e) { return String(e); } })()`);
   const title = await ev(`document.querySelector('.herotext h1')?.textContent || ''`);
+  // The hero rests while the window isn't focused. Headless Chrome can't switch apps, so the drive fakes it: the
+  // page reports no focus and gets the blur a real switch would send, from the page and from inside the hero.
+  const away = await ev(`(async () => { const h = frames[0].hero, nap = () => new Promise((r) => setTimeout(r, 100)), out = [];
+    for (const w of [window, frames[0]]) {
+      document.hasFocus = () => false; w.dispatchEvent(new Event('blur')); await nap(); out.push(h.stats().paused);
+      delete document.hasFocus; w.dispatchEvent(new Event('focus')); await nap(); out.push(!h.stats().paused);
+    }
+    return out.join(); })()`, true);
   await new Promise((r) => setTimeout(r, 500));
   const shot = await send('Page.captureScreenshot', { format: 'png' });
   const file = path.join(outDir, `hero-${s.w}x${s.h}.png`);
@@ -85,11 +94,12 @@ for (const s of SIZES) {
   if (heroErr) problems.push(`${at}: the hero is ${heroErr}, not drawing live. Its frame steps down to the still on slow frames or a failed shader; check the console of assets/hero/hero.html.`);
   for (const e of errors) problems.push(`${at}: exception on the page: ${e}. Fix it in index.html or assets/hero/hero.html.`);
   if (!title) problems.push(`${at}: no hero title (.herotext h1). The page's words are missing from index.html.`);
-  if (!problems.some((p) => p.startsWith(at))) console.log(`  ${at}: drew, no exceptions; ${path.relative(root, file)}`);
+  if (drawn && !heroErr && away !== 'true,true,true,true') problems.push(`${at}: the hero didn't pause on blur and resume on focus (paused, resumed, from the page then from inside the hero: ${away}). index.html's checkFocus() and heroPause() decide it; heroPause must pass heroOut || heroAway.`);
+  if (!problems.some((p) => p.startsWith(at))) console.log(`  ${at}: drew, paused while unfocused, no exceptions; ${path.relative(root, file)}`);
   ws.close();
   await fetch(`http://127.0.0.1:${port}/json/close/${target.id}`);
 }
 
 await cleanup();
 if (problems.length) { console.error('✗ hero drive:\n  ' + problems.join('\n  ')); process.exit(1); }
-console.log(`✓ hero drive: the hero draws at ${SIZES.map((s) => s.w + 'x' + s.h).join(' and ')} with no exceptions (screenshots in build/drives/).`);
+console.log(`✓ hero drive: the hero draws at ${SIZES.map((s) => s.w + 'x' + s.h).join(' and ')}, pauses while the window is unfocused, and throws no exceptions (screenshots in build/drives/).`);
