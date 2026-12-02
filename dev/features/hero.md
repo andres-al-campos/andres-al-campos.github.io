@@ -1,6 +1,6 @@
 # Hero
 
-Updated 2026-12-01 22:05, at 1.0.0.
+Updated 2026-12-01 23:17, at 1.0.0.
 
 The first screen: a field of grass in a summer breeze, seen from the shade of a tree behind you, with
 the site's words over the sky. The scene is `assets/hero/hero.html`, drawn in WebGL inside a frame;
@@ -37,11 +37,11 @@ Open the site. `./build.sh` serves it on 127.0.0.1:8770 and opens it.
 
 `./build.sh check --drives` runs `tests/drives/hero.mjs`: headless Chrome loads the page at 1440x900
 and 390x844, waits for `window.heroDrawnAt`, and fails on any exception or if the hero fell back to its
-still, or if the hero doesn't pause on a faked blur and resume on focus. ✓ line: `✓ hero drive: the hero
-draws at 1440x900 and 390x844, pauses while the window is unfocused, and throws no exceptions`. Screenshots
+still, if the hero doesn't pause on a faked blur and resume on focus, or if rows of the sky's strip sit off
+their color. ✓ line: `✓ hero drive: the hero draws at 1440x900 and 390x844, pauses while the window is
+unfocused, has no lines in its sky strip, and throws no exceptions`. Screenshots
 land in `build/drives/`. How the scene looks and moves is judged by eye, on the Mac and a phone.
-`tests/sky-dither.mjs`, in plain `./build.sh check`, keeps the sky drawn dithered (`ditherSky()` in
-`index.html`); its failure message says why Firefox needs it.
+`tests/sky-dither.mjs`, in plain `./build.sh check`, checks that `index.html` still calls `ditherSky()`.
 
 The tuning panel opens with `?panel` on `assets/hero/hero.html`; `?time=<s>` freezes the wind at a
 moment, which is how the stills are baked.
@@ -68,15 +68,18 @@ moment, which is how the stills are baked.
   felt fast; a full second felt too slow. Applies *Motion spends attention*.
 - 2026-12-01 18:18, 1.0.0. Out of view the hero freezes on its last frame rather than swapping in the still: the still is baked
   at wind time 0, so a swap would make the grass jump each time it left or came back. Applies *Motion spends attention*.
-- 2026-12-01 22:01, 1.0.0. The sky is dithered: the page draws it into a strip with each pixel nudged up to a shade either way before
-  rounding, since Floorp drew the plain gradient in stripes. It runs after the first paint, the hero's first
-  frame and the load event (7 ms on the Mac, 14 ms with the CPU 4x slower), so loading isn't slower; the
-  owner: "if it makes the loading slower it's not worth it". The spray is ±1 shade, not the textbook ±½: the sky showed most while
-  scrolling, and a wider spray should survive the browser blending rows as it moves (untested). ±1.5 was
-  tried and not taken.
+- 2026-12-01 23:17, 1.0.0. The sky is dithered: the page draws it into a strip 16 px wide, each pixel nudged up to half a shade
+  before rounding, since headless Floorp drew the plain gradient in stripes. Each row's nudges are spread
+  evenly and shuffled. With plain random ones the repeat made whole rows light or dark, and the sky showed
+  new lines: 0.23 of a shade in an 8 px strip at ±1, 0.29 for the plain gradient, 0.025 now. The strip stays
+  narrow because Chrome counts it as the largest paint once it's bigger than the title (64 px did, at 520 ms
+  against 64). First paint, largest paint and the hero's first frame take the same time with and without it;
+  the owner: "if it makes the loading slower it's not worth it".
 
 ## Gotchas
 
+- The loading still is a compressed picture with bands of its own in its sky, and it can cover the dithered sky
+  until the hero's first frame. Whether a reader sees those bands hasn't been checked.
 - Opened as a file, the browser gives the page and its hero frame different origins, and the page
   can't read the hero; serve it (`./build.sh`, or `python3 dev/serve.py`).
 - The sky is not `position: fixed`. While a fixed layer touches a screen edge, iPhone Safari paints a
