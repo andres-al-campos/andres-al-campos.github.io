@@ -1,0 +1,1058 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hero, live: the view from under the tree</title>
+<script>
+/* ?nosky is read here, before the body, so the first paint has it: read later, by the script after stills/version.js,
+   a slow load showed the hero's own blue until that file arrived. */
+if (/[?&]nosky(&|$)/.test(location.search)) document.documentElement.classList.add('nosky');
+</script>
+<style>
+  html, body { margin: 0; background: #0c1116; overflow: hidden; }
+  /* The scene fills the window. It is laid out 810 units tall whatever the
+     window's size (--u is one unit), and as wide as the window makes it; the
+     tree stays against the right edge. */
+  .hero { position: fixed; inset: 0; overflow: hidden; --u: calc(100vh / 810); }
+  /* Behind the drawing sits a saved picture of it, scaled to the window's height
+     and held against the right edge like the drawing. It shows when the drawing
+     is hidden: no WebGL2, or a device too slow to animate it. */
+  .hero { background: #3f8fe3 center / cover no-repeat; }   /* the stills are centred on the shade, as the live camera is */
+  .hero.still > canvas { visibility: hidden; }
+  /* ?nosky: the page holding the hero draws the sky itself, fixed behind, so only the hills and field scroll. The
+     words are the holding page's too, so they paint with its first paint instead of waiting for this frame. */
+  html.nosky, html.nosky body, html.nosky .hero { background: transparent !important; }
+  .hero > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+
+  /* The tuning panel, opened with ?panel in the address. */
+  #panel {
+    position: fixed; top: 0; left: 0; width: 272px; max-height: calc(100vh - 40px); overflow-y: auto; box-sizing: border-box; border-radius: 0 0 18px 0;
+    font: 11px/1.4 ui-monospace, Menlo, monospace; color: #dbe8df; background: rgba(10, 18, 14, .5); text-shadow: 0 1px 2px rgba(0, 0, 0, .7);
+    border: 1px solid rgba(255, 255, 255, .12); border-width: 0 1px 1px 0; padding: 40px 14px 14px; z-index: 9;
+  }
+  #panel[hidden], #toggle[hidden] { display: none; }
+  #panel h4 { margin: 14px 0 6px; font-size: 10px; letter-spacing: .09em; text-transform: uppercase; color: #b7df58; font-weight: 600; }
+  #panel h4:first-child { margin-top: 0; }
+  #panel .row { display: grid; grid-template-columns: 1fr 52px; gap: 6px; align-items: center; margin: 3px 0; }
+  #panel .row input { grid-column: 1 / 3; width: 100%; height: 14px; margin: 0; accent-color: #b7df58; }
+  #panel .row .v { text-align: right; color: #e3efe6; font-variant-numeric: tabular-nums; }
+  #panel .btn, #toggle {
+    display: inline-block; margin: 10px 6px 0 0; padding: 5px 9px; border: 1px solid #35584a; border-radius: 5px;
+    color: #e3efe6; cursor: pointer; background: #13211a; user-select: none; font: 11px ui-monospace, Menlo, monospace;
+  }
+  #panel .btn:hover, #toggle:hover { border-color: #b7df58; }
+  #toggle { position: fixed; top: 0; left: 12px; z-index: 10; }
+</style>
+
+<div id="panel" hidden></div>
+<div id="toggle" hidden>close</div>
+<div class="hero" id="hero">
+  <canvas id="bg"></canvas>
+  <canvas id="tree"></canvas>
+  <canvas id="shadecast" style="mix-blend-mode: multiply; pointer-events: none"></canvas>
+</div>
+
+<script src="stills/version.js"></script>
+<script>
+(function () {
+  var hero = document.getElementById('hero'), q = location.search;
+  var STILLS = window.HERO_STILLS;   // from stills/version.js
+  function pick() { if (document.documentElement.classList.contains('nosky')) return;   // the stills have the sky baked in
+    hero.style.backgroundImage = 'url(stills/' + window.heroStill(innerWidth, innerHeight) + '.jpg?v=' + STILLS + ')'; }
+  pick(); addEventListener('resize', pick);
+  var ok = false;
+  try { ok = !!document.createElement('canvas').getContext('webgl2'); } catch (e) {}
+  if (!ok || /[?&]nogl/.test(q)) {
+    window.NOGL = true; hero.classList.add('still');
+  }
+})();
+</script>
+<script>
+(function () {
+'use strict';
+if (window.NOGL) return;
+var W = 1440, H = 810, CW = 2880, CH = 1620, TALL = false;
+// How much the page draws, lowered a step at a time while frames come slowly:
+// 0 full, 1 and 2 fewer pixels, 3 also fewer leaves and blades, 4 also 30 frames
+// a second (steady and slower beats fast and uneven), 5 the saved picture.
+var quality = 0, autoQ = 0, SW2 = 1, SH2 = 1;   // SW2 x SH2: the shade's canvas in device pixels   // the set level, plus the steps the page took by itself
+// W is how many 810ths-of-the-height wide the window is; CW x CH is the canvas in device pixels.
+function measure() {
+  var dpr = Math.min([2, 1.5, 1, 1, 1, 1][quality], devicePixelRatio || 1);
+  W = innerWidth * H / innerHeight;
+  CW = Math.round(innerWidth * dpr); CH = Math.round(innerHeight * dpr);
+  TALL = innerWidth < innerHeight;
+  ['bg', 'tree'].forEach(function (id) { var c = document.getElementById(id); c.width = CW; c.height = CH; });
+  // The shade is a soft pattern, so one pixel per CSS pixel is all it shows: at a 2x screen's full resolution its
+  // pass onto the screen was a third of the hero's GPU time, which kept a laptop's fan running.
+  var sc = document.getElementById('shadecast'), sk = 1 / Math.max(1, dpr);
+  SW2 = sc.width = Math.round(CW * sk); SH2 = sc.height = Math.round(CH * sk);
+}
+
+// ---- settings ------------------------------------------------------------
+// [key, label, min, max, step, default]. The defaults are the view, tuned by hand in the panel.
+var GROUPS = [
+  ['Where you sit', [
+    ['right', 'tree to your right (m)', -12, 12, .1, 0],
+    ['ahead', 'tree ahead of you (m)', -8, 12, .1, -0.3],
+    ['yaw', 'turn your head left', -90, 90, .5, 0],
+    ['pitch', 'look up', 0, 90, .5, 5.5],
+    ['camZ', 'eye height (m)', .3, 1.8, .05, 0.85],
+    ['lens', 'lens (mm)', 8, 35, .5, 35],
+    ['slideX', 'slide tree right', -900, 900, 5, 0],
+    ['slideY', 'slide tree up', -500, 500, 5, 0],
+    ['hillK', 'hills on the horizon: height', 0, 2, .05, 1.2]]],
+  ['Sun', [
+    ['sunAz', 'direction (0 ahead, 90 right, 180 behind)', -180, 180, 1, 180],
+    ['sunEl', 'height above the horizon', 5, 75, .5, 32]]],
+  // The shade's own tree, grown the way the 3D tree was; these set its size and how much of it there is.
+  ['Shade tree', [
+    ['seed', 'seed', 1, 60, 1, 4],
+    ['trunk', 'trunk height (m)', 2, 8, .1, 2],
+    ['limb', 'crown reach (m)', 1.8, 9, .1, 2.2],
+    ['shFill', 'buds the crown grows toward', 200, 6000, 50, 3000],
+    ['shGap', 'room each bud needs (m)', .15, 1, .01, 0.3],
+    ['shDome', 'crown height (of its width)', .3, 1.5, .02, 0.6],
+    ['shWood', 'trunk width (m)', .1, .8, .01, 0.4],
+    ['shRough', 'edge roughness (buds in lobes)', 0, 1, .02, 0.95],
+    ['shCore', 'how much bigger clumps grow inside', 0, 4, .05, 2.5],
+    ['shClump', 'clump size', .4, 2, .05, 0.75],
+    ['shAlpha', 'how much light a clump stops', .2, 1, .05, 0.7]]],
+  ['Grass', [
+    ['grassLen', 'height', 10, 260, 5, 10],
+    ['grassN', 'blades (thousands)', 2, 60, 1, 60],
+    ['lenBase', 'back blade length', 8, 60, 1, 21],
+    ['lenK', 'front blades longer by', 0, 2, .05, 2],
+    ['grassVar', 'blade colours: 0 all their average, 1 as picked', 0, 1.5, .05, 1],
+    ['moist', 'damp/dry patch size (m)', 1, 16, .5, 2.5],
+    ['groundSeed', 'damp/dry pattern seed', 0, 30, 1, 21],
+    ['moistK', 'damp/dry contrast', 0, 1.5, .05, 0.7],
+    ['moistY', 'damp/dry patches taller by', 1, 6, .1, 2],
+    ['grassMid', 'field green: darker to lighter', .2, .9, .01, 0.57]]],
+  ['Wind', [
+    ['wind', 'strength', 0, 4, .05, 4],
+    ['windSpeed', 'speed', .2, 2.5, .05, 1.2],
+    ['grassBend', 'grass bends in gusts', 0, 1.5, .05, 0.4],
+    ['gustSize', 'gust patch size', .2, 2, .05, 0.65],
+    ['treeSpeed', 'tree sways: slower to faster', .2, 1.5, .05, .5],
+    ['twigOwn', 'small branches move on their own', 0, 1, .05, .35]]]
+];
+// Gusts don't lighten the grass. Quality steps down by itself.
+var FIXED = { sheen: 0, quality: 0, fps: 60 };
+// The greens lean blue-green, never toward yellow: lime blades, yellow hills and the grass's own
+// average on the hills, while they were one flat fill, were each turned down as too yellow (shaded,
+// with a quarter of the old sky tint, they were liked 2026-11-30), and so were the lightest blades at
+// OKLCH hue 122, and again at 129-133 once tufts and colour patches gathered them into patches.
+// So the hue drifts only from 144 to 138, and the lightest stops at L .735: .80 read as too much
+// variance and too yellow, .675 as too dark.
+var COLOURS = {
+  cShade: '#315f31',
+  cMid: '#4a7f45',
+  cLit: '#669d5a',
+  cThru: '#86ba74',
+  cGust: '#adc6a8',
+  cFieldBot: '#264a24',
+  // The hills: the blades' average green (#5a8d51) with a little of the low sky mixed in for distance,
+  // about .06 / .04 / .01 far to near. Four times that read as too much air for hills this close, the
+  // far ones teal beside the grass; paler and bluer (#639a7d) read as too light; the far field's darker
+  // mat green read as darker than the grass in front. The hill's own light is shaded from these.
+  cHillFar: '#588d5a',
+  cHillMid: '#598d57',
+  cHillNear: '#5a8d53'
+};
+var DEF = Object.assign({}, COLOURS, FIXED);
+GROUPS.forEach(function (g) { g[1].forEach(function (r) { DEF[r[0]] = r[5]; }); });
+var P = Object.assign({}, DEF);
+
+// ---- small vector kit ----------------------------------------------------
+function add(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
+function sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+function mul(a, k) { return [a[0] * k, a[1] * k, a[2] * k]; }
+function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+function norm(a) { var l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
+var RAD = Math.PI / 180;
+
+function rotate(v, axis, ang) {   // Rodrigues
+  var c = Math.cos(ang), s = Math.sin(ang);
+  return add(add(mul(v, c), mul(cross(axis, v), s)), mul(axis, dot(axis, v) * (1 - c)));
+}
+
+// ---- camera: the same pinhole as the Blender one -------------------------
+var EDGE_TIPS = 28;   // the far blades' tips stand this far above the field's edge, measured by eye
+var cam;
+function setCamera() {
+  var p = P.pitch * RAD, y = P.yaw * RAD;
+  var L = [Math.cos(p) * Math.cos(y), Math.cos(p) * Math.sin(y), Math.sin(p)];
+  var R = norm(cross(L, [0, 0, 1])), U = cross(R, L);
+  var F = 40 * P.lens, cx = W / 2;
+  var e = P.sunEl * RAD, a = (P.yaw - P.sunAz) * RAD;
+  cam = { eye: [-P.ahead, P.right, P.camZ], L: L, R: R, U: U, F: F, cx: cx, tx: cx + P.slideX, ty: H / 2 - P.slideY,
+          sun: [Math.cos(e) * Math.cos(a), Math.cos(e) * Math.sin(a), Math.sin(e)] };
+  cam.horizon = H / 2 + F * Math.tan(p);
+  // Composition on the thirds: the field's edge (RISE above the horizon) lies on the lower third line.
+  // Tilting the camera for that would carry the tree's shade down too, so the ground point the set
+  // pitch showed at the shade's middle is put back there by sliding the tree.
+  {
+    var g0 = [cx, H * .9], d0 = add(add(L, mul(R, (g0[0] - cam.tx) / F)), mul(U, (cam.ty - g0[1]) / F));
+    var tg = cam.eye[2] / -d0[2], q0 = add(cam.eye, mul(d0, tg));   // that point on the ground
+    p = Math.atan((H * 2 / 3 + RISE + EDGE_TIPS - H / 2) / F);
+    L = [Math.cos(p) * Math.cos(y), Math.cos(p) * Math.sin(y), Math.sin(p)];
+    R = norm(cross(L, [0, 0, 1])); U = cross(R, L);
+    cam.L = L; cam.R = R; cam.U = U; cam.horizon = H / 2 + F * Math.tan(p);
+    var r0 = sub(q0, cam.eye); cam.ty += g0[1] - (cam.ty - F * dot(r0, U) / dot(r0, L));
+  }
+  var s = cam.sun, z = dot(s, L);
+  cam.sunPx = z > .01 ? [cam.tx + F * dot(s, R) / z, cam.ty - F * dot(s, U) / z] : [-9999, -9999];
+}
+function screen(q) {
+  var r = sub(q, cam.eye), z = dot(r, cam.L);
+  return z < .1 ? null : [cam.tx + cam.F * dot(r, cam.R) / z, cam.ty - cam.F * dot(r, cam.U) / z];
+}
+
+// ---- WebGL ---------------------------------------------------------------
+var gl = document.getElementById('tree').getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true });
+function program(vs, fs) {
+  function sh(type, src) {
+    var s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  var p = gl.createProgram();
+  gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  return p;
+}
+// Every rhythm in the wind turns a whole number of times in LOOP seconds, so it repeats exactly.
+var LOOP = 60, W0 = 6.283185307 / LOOP;
+// Which way the wind crosses the screen: +1 left to right, chosen because rightward motion reads
+// as going forward (it was first built blowing the other way, -1).
+var WSIDE = 1, WS = ' - ';
+// Gusts: one field for the grass and the tree, in metres on the ground, so a gust that leans a
+// patch of blades also turns the branches whose shade lies there. 2D gradient noise blown along
+// the wind, its patches GAX times longer across the wind than along it: seen this low, ground runs
+// into depth, and round patches in metres showed as thin strips that hardly swept (2.4 before the
+// depth squeeze below took over most of that job). It was once noise drawn on the screen for the grass and sine waves for the tree: two
+// winds that never lined up, and screen-sized gusts that ignored perspective. The gradients
+// repeat every 16 cells and the field moves 16 cells a loop, about the pace the screen-drawn gusts had, so it still loops. The GLSL and JS
+// copies must stay the same function; the shader needs time and W0 declared first.
+var GGRAD = (function () { var sd = 12345, a = []; for (var i = 0; i < 256; i++) { sd = (sd * 16807) % 2147483647; var t = sd / 2147483647 * 6.2832; a.push(Math.cos(t), Math.sin(t)); } return a; })();
+// Patches lie on the ground, so seen from 0.85 m up a round one 30 m out showed as a streak 14
+// times wider than tall. Depth is squeezed by its log before the noise (GD0 m), so patches grow
+// longer in depth the further out they are and keep nearer the shape they have up close; the
+// field near you is barely changed.
+var GD0 = 15, GAX = 1.5;
+var GUST =
+  'const float GD0 = ' + GD0.toFixed(1) + ', GAX = ' + GAX.toFixed(2) + ';\n' +
+  'uniform vec4 gg[128]; uniform vec2 gwd, geye, gfwd; uniform float gcell;\n' +
+  'vec2 gwarp(vec2 g) { vec2 o = g - geye; float f = dot(o, gfwd), s = o.x * gfwd.y - o.y * gfwd.x;\n' +
+  '  f = f > 0. ? GD0 * log(1. + f / GD0) : f; return geye + gfwd * f + vec2(gfwd.y, -gfwd.x) * s; }\n' +
+  'vec2 ggr(vec2 i) { i = mod(i, 16.); float k = i.y * 16. + i.x; vec4 v = gg[int(floor(k / 2.))]; return mod(k, 2.) < .5 ? v.xy : v.zw; }\n' +
+  'float gn(vec2 p) { vec2 i = floor(p), f = fract(p), w = f * f * (3. - 2. * f);\n' +
+  '  return mix(mix(dot(ggr(i), f), dot(ggr(i + vec2(1., 0.)), f - vec2(1., 0.)), w.x), mix(dot(ggr(i + vec2(0., 1.)), f - vec2(0., 1.)), dot(ggr(i + vec2(1., 1.)), f - vec2(1., 1.)), w.x), w.y); }\n' +
+  'float gustAt(vec2 g) { g = gwarp(g); vec2 q = vec2(dot(g, gwd) / gcell - time * W0 / 6.2832 * 16., (g.y * gwd.x - g.x * gwd.y) / (gcell * GAX));\n' +
+  '  return .5 + .95 * (gn(q) + .45 * gn(q * 2. + vec2(0., 7.3))); }\n';
+function windDir() {   // blowing across the screen with WSIDE, and a little toward you
+  var Lh = norm([cam.L[0], cam.L[1], 0]), wd = norm(add(mul(cam.R, .866 * WSIDE), mul(Lh, -.5)));
+  return [wd[0], wd[1]];
+}
+function gustCell() { return 1.7 * P.gustSize; }   // metres along the wind: at the default, the size the screen-drawn gusts had 6 m out
+// The JS copy of gwarp, for anything else patterned on the ground (the moisture colour layer too).
+function squeezeGround(x, y, ky) {   // ky: patches that many times longer front to back as well
+  var fw = norm([cam.L[0], cam.L[1], 0]), ox = x - cam.eye[0], oy = y - cam.eye[1], f = ox * fw[0] + oy * fw[1], sd = ox * fw[1] - oy * fw[0];
+  if (f > 0) f = GD0 * Math.log(1 + f / GD0);
+  f /= ky || 1;
+  return [cam.eye[0] + fw[0] * f + fw[1] * sd, cam.eye[1] + fw[1] * f - fw[0] * sd];
+}
+function gustWorld(x, y, t) {
+  var sq = squeezeGround(x, y); x = sq[0]; y = sq[1];
+  function m16(v) { return ((v % 16) + 16) % 16; }
+  function gr(ix, iy) { var k = m16(iy) * 16 + m16(ix); return [GGRAD[2 * k], GGRAD[2 * k + 1]]; }
+  function gn(px, py) {
+    var ix = Math.floor(px), iy = Math.floor(py), fx = px - ix, fy = py - iy, wx = fx * fx * (3 - 2 * fx), wy = fy * fy * (3 - 2 * fy);
+    var g00 = gr(ix, iy), g10 = gr(ix + 1, iy), g01 = gr(ix, iy + 1), g11 = gr(ix + 1, iy + 1);
+    var a = g00[0] * fx + g00[1] * fy, b = g10[0] * (fx - 1) + g10[1] * fy, c = g01[0] * fx + g01[1] * (fy - 1), d = g11[0] * (fx - 1) + g11[1] * (fy - 1);
+    return (a + (b - a) * wx) + ((c + (d - c) * wx) - (a + (b - a) * wx)) * wy;
+  }
+  var wd = windDir(), gc = gustCell(), qx = (x * wd[0] + y * wd[1]) / gc - t * W0 / 6.2832 * 16, qy = (y * wd[0] - x * wd[1]) / (gc * GAX);
+  return .5 + .95 * (gn(qx, qy) + .45 * gn(qx * 2, qy * 2 + 7.3));
+}
+function gustUniforms(g, prog) {
+  g.uniform4fv(g.getUniformLocation(prog, 'gg'), GGRAD); g.uniform2fv(g.getUniformLocation(prog, 'gwd'), windDir()); g.uniform1f(g.getUniformLocation(prog, 'gcell'), gustCell());
+  var fw = norm([cam.L[0], cam.L[1], 0]); g.uniform2f(g.getUniformLocation(prog, 'geye'), cam.eye[0], cam.eye[1]); g.uniform2fv(g.getUniformLocation(prog, 'gfwd'), [fw[0], fw[1]]);
+}
+function smooth(e0, e1, x) { var t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); }
+function hex(h) { return [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255]; }
+var bufs = {};
+function upload(name, target, data) {
+  if (!bufs[name]) bufs[name] = gl.createBuffer();
+  gl.bindBuffer(target, bufs[name]);
+  gl.bufferData(target, data, gl.STATIC_DRAW);
+}
+var scene = { grass: 0 };
+function attr(p, name, size, stride, off) {
+  var l = gl.getAttribLocation(p, name);
+  if (l < 0) return;
+  gl.enableVertexAttribArray(l);
+  gl.vertexAttribPointer(l, size, gl.FLOAT, false, stride, off);
+}
+
+// ---- sky, field, grass, sun ----------------------------------------------
+function bladeCols() { return [P.cShade, P.cMid, P.cLit, P.cThru]; }
+
+// The tree's shade. You never see the tree, only its shade on the grass: a flat tree of its own
+// (buildShadeTree) is drawn from above into a map of the ground, the map is blurred by the sun's
+// own width (half a degree, so a gap 6 m up makes a spot 6 cm across), which turns every gap into
+// a round spot of light, and the screen looks up each pixel's patch of ground in the map.
+var castWind = [1, 0], castSegN = 0, castNT = null, NTW = 256;
+var sgl = null, castP = {}, castN = 0, castBox = null, castH = 6, CASTN = 1024;
+function withGL(ctx, fn) { var g0 = gl; gl = ctx; try { return fn(); } finally { gl = g0; } }
+function castTex(g) {
+  var t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t);
+  g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, CASTN, CASTN, 0, g.RGBA, g.UNSIGNED_BYTE, null);
+  g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
+  g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
+  var f = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, f);
+  g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t, 0);
+  g.bindFramebuffer(g.FRAMEBUFFER, null);
+  return { t: t, f: f };
+}
+function initCast() {
+  sgl = document.getElementById('shadecast').getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
+  withGL(sgl, function () {
+    var QUAD = 'attribute vec2 q; varying vec2 uv; void main() { uv = q * .5 + .5; gl_Position = vec4(q, 0., 1.); }';
+    // A disc, not a bell: the sun is a disc, and the spots under a tree have its sharp-ish rim.
+    castP.blur = program(QUAD,
+      // The sun's disc as it lands on the ground: an ellipse, longer along the sun's direction.
+      'precision highp float; varying vec2 uv; uniform sampler2D m; uniform vec2 ax, al;\n' +
+      'void main() { float a = 0., w = 0.;\n' +
+      '  for (int i = -4; i <= 4; i++) for (int j = -4; j <= 4; j++) { vec2 o = vec2(float(i), float(j)) / 4.;\n' +
+      '    if (dot(o, o) <= 1.) { a += texture2D(m, uv + o.x * ax + o.y * al).r; w += 1.; } }\n' +
+      '  gl_FragColor = vec4(a / w); }');
+    castP.show = program(QUAD,
+      'precision highp float; uniform sampler2D m; uniform vec3 eye, L, R, U, c0, c1; uniform vec4 gbox; uniform vec2 ov; uniform float F, tx, ty, k, ch, ring, fhz, frise, fcx;\n' +
+      'void main() {\n' +
+      '  vec2 sp = vec2(gl_FragCoord.x, ch - gl_FragCoord.y) * k;\n' +
+      '  vec3 d = L + R * (sp.x - tx) / F + U * (ty - sp.y) / F;\n' +
+      '  if (d.z >= 0.) { gl_FragColor = vec4(0.); return; }\n' +
+      // only on the field: past its top edge (fieldTop) lie the hills and the sky, which the shade
+      // reached on wide windows
+      '  float fdx = sp.x - fcx + 720.; if (sp.y < fhz - frise * (1. + .3 * sin(fdx / 330. + 1.1) + .12 * sin(fdx / 131. + .3))) { gl_FragColor = vec4(0.); return; }\n' +
+      '  vec2 g = eye.xy - d.xy * eye.z / d.z, uv = (g - gbox.xy) / gbox.zw;\n' +
+      '  float sh = all(greaterThan(uv, vec2(0.))) && all(lessThan(uv, vec2(1.))) ? texture2D(m, uv).r : 0.;\n' +
+      // How much sky this spot sees: the crown overhead hides some, found where that crown's own
+      // shade fell (ov back along the sun), averaged over a ring about the crown's size; the
+      // crown between this spot and the sun hides a little more.
+      '  float over = texture2D(m, uv + ov).r;\n' +
+      '  for (int i = 0; i < 8; i++) { float a = float(i) * .7854; over += texture2D(m, uv + ov + ring * vec2(cos(a), sin(a))).r; }\n' +
+      '  over /= 9.; float v = 1. - .5 * over - .1 * sh;\n' +
+      '  vec3 lin = mix(c0, c1, v), enc = pow(lin, vec3(1. / 2.2));\n' +
+      '  gl_FragColor = vec4(mix(vec3(1.), enc, sh), 1.); }');
+    // One point per clump of leaves, a soft-edged disc, moved by the breeze more the
+    // The breeze turns each branch a little about the point where it joins its parent, carrying its
+    // children with it, so wood stays straight and a twig moves by its own turn plus every turn
+    // below it. A displacement field, every point pushed by a wave of where it is, bent the
+    // whole shade like water. The turns are worked out per frame in JS (shadeTurns), one rotation and
+    // offset per branch, and read here from a texture by the branch's number.
+    var XF = 'uniform sampler2D nt; uniform vec2 nts;\n' +
+      'vec2 xf(vec2 p, float i) { vec4 T = texture2D(nt, (vec2(mod(i, nts.x), floor(i / nts.x)) + .5) / nts);\n' +
+      '  return vec2(T.x * p.x - T.y * p.y, T.y * p.x + T.x * p.y) + T.zw; }\n';
+    castP.seg = program(
+      'attribute vec3 v; uniform vec4 gbox;\n' + XF +
+      'void main() { vec2 p = xf(v.xy, v.z); gl_Position = vec4((p - gbox.xy) / gbox.zw * 2. - 1., 0., 1.); }',
+      'precision mediump float; void main() { gl_FragColor = vec4(1.); }');
+    castP.sv = sgl.createBuffer();
+    castP.clump = program(
+      'attribute vec4 c; attribute vec2 pn; uniform vec4 gbox; uniform float scl, time, flut; const float W0 = ' + W0.toFixed(8) + ';\n' + XF +
+      // and each clump's leaves flutter a little on their own, fast: that is leaves, not wood
+      // c.w is the extra blur this clump's layer has over the lowest: its disc grows by that and fades over it
+      'varying float inner;\n' +
+      'void main() { vec2 p = xf(c.xy, pn.y) + vec2(sin(time * W0 * 61. + pn.x), cos(time * W0 * 73. + pn.x)) * flut;\n' +
+      '  gl_Position = vec4((p - gbox.xy) / gbox.zw * 2. - 1., 0., 1.); gl_PointSize = (c.z + c.w) * scl; inner = min(.55, (c.z - c.w) / (c.z + c.w)); }',
+      'precision mediump float; uniform float alpha; varying float inner;\n' +
+      'void main() { float d = length(gl_PointCoord - .5) * 2.; float a = alpha * (1. - smoothstep(inner, 1., d)); gl_FragColor = vec4(a); }');
+    castP.nt = sgl.createTexture();
+    castP.a = castTex(sgl); castP.b = castTex(sgl);
+    castP.quad = sgl.createBuffer(); sgl.bindBuffer(sgl.ARRAY_BUFFER, castP.quad);
+    sgl.bufferData(sgl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), sgl.STATIC_DRAW);
+    castP.v = sgl.createBuffer();
+  });
+}
+
+// The shade's tree. Seen from
+// below, a crown's shade is made by its branch ends: limbs fork out from the trunk, each fork
+// shorter than the one before, and each shoot ends in a few rounded clumps of leaves strung along
+// it. So the edge is fingers with bays of sun between them, not a wobbly circle. Three such trees
+// at three heights stand for the crown's layers, nearly the same size, so the shade is about
+// as dense out to the rim as it is in the middle (the owner liked the dense side).
+function buildShadeTree() {
+  var sd = 7 + P.seed * 31, rr = function () { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+  var gauss = function (s) { return (rr() + rr() + rr() - 1.5) * 2 * s; };
+  var S = cam.sun, R = P.limb, out = [], seg = [], se = Math.max(.1, S[2]);
+  // Branches that move as one: where each joins its parent, the parent, its direction, and how freely it turns.
+  // Node 0 is the trunk, which holds still.
+  var nodes = { px: [0], py: [0], par: [-1], dx: [1], dy: [0], amp: [0], k: [0], ph: [0], n: 1 };
+  function node(par, x, y, ang, amp, k) {
+    nodes.px.push(x); nodes.py.push(y); nodes.par.push(par); nodes.dx.push(Math.cos(ang)); nodes.dy.push(Math.sin(ang));
+    nodes.amp.push(amp); nodes.k.push(k); nodes.ph.push(rr() * 6.2832);
+    return nodes.n++;
+  }
+  // Wood, as ribbons on the ground: [x1, y1, x2, y2, width, node], widths in metres.
+  function wood(x1, y1, x2, y2, w, nd) { seg.push([x1, y1, x2, y2, w, nd]); }
+  // The crown is a volume: a lumpy rounded mass from the trunk's top up, R across and CH tall.
+  // Its depth is what stretches the shade along the sun, since the top's shade lands further off
+  // than the bottom's.
+  var Zb = P.trunk, CH = R * 2 * P.shDome, Cz = Zb + CH / 2;
+  function gx(x, h) { return x - S[0] * h / S[2]; }
+  function gy(y, h) { return y - S[1] * h / S[2]; }
+  // Space colonisation in 3D, as the old 3D tree grew: buds fill the crown, and wood grows a step
+  // at a time toward the buds nearest it until it reaches them. The trunk splits where its buds
+  // pull different ways, and each limb again, so limbs, branches and twigs come out of one rule
+  // and fill the crown, leaving gaps only where wood ran out of buds.
+  var w1 = rr() * 6.28, w2 = rr() * 6.28, w3 = rr() * 6.28, pts = [];
+  function inCrown(bx, by, bz) {   // in the crown's lumpy outline, given as fractions of its reach and half-height
+    var az = Math.atan2(by, bx), lump = 1 + .2 * Math.sin(2 * az + w1 + bz) + .14 * Math.sin(3 * az + w2 - 2 * bz) + .1 * Math.sin(5 * az + w3);
+    return bx * bx + by * by + bz * bz < lump * lump * 1.3;
+  }
+  function bud(bx, by, bz) { pts.push([R * bx, R * by, Cz + CH / 2 * bz]); }
+  // A real crown's edge is a shoreline because its buds clump: a few big lobes, each made of
+  // smaller lobes, with bays between where no branch reached. ROUGH is the share of buds in lobes;
+  // the rest fill the crown evenly.
+  var ROUGH = P.shRough, nLobe = Math.round(rr() * 3 + 7), lobes = [];
+  for (var li = 0; li < nLobe; li++) {
+    var la = li / nLobe * 6.2832 + (rr() - .5) * .6, lz = rr() * 1.4 - .5, lc = Math.sqrt(1 - lz * lz * .5) * .75;
+    var big = [Math.cos(la) * lc, Math.sin(la) * lc, lz * .8];
+    for (var sj = 0; sj < 4; sj++) lobes.push([big[0] + gauss(.2), big[1] + gauss(.2), big[2] + gauss(.2)]);
+  }
+  while (pts.length < P.shFill) {
+    var bx, by, bz;
+    if (rr() < ROUGH) { var lb = lobes[Math.floor(rr() * lobes.length)]; bx = lb[0] + gauss(.11); by = lb[1] + gauss(.11); bz = lb[2] + gauss(.11); }
+    else { bx = rr() * 2 - 1; by = rr() * 2 - 1; bz = rr() * 2 - 1; if (bx * bx + by * by + bz * bz > 1) continue; }
+    if (!inCrown(bx, by, bz)) continue;
+    if (bz < -.6 && rr() < .6) continue;   // a crown's underside is thin: it's shaded by the rest
+    bud(bx, by, bz);
+  }
+  var USED = P.shGap, STEP = .3, G = [];
+  // The trunk, straight up to where the crown starts; the buds take it from there.
+  for (var tz = 0; tz <= Zb * .9; tz += STEP) G.push({ x: 0, y: 0, z: tz, par: G.length - 1, kids: [], d: [0, 0, 1] });
+  for (var ti = 1; ti < G.length; ti++) G[ti - 1].kids.push(ti);
+  var near = new Int32Array(pts.length), nd2 = new Float32Array(pts.length).fill(1e9), alive = new Uint8Array(pts.length).fill(1);
+  var fresh = [G.length - 1];
+  for (var round = 0; round < 300 && fresh.length && G.length < 20000; round++) {
+    var pull = {}, any = false;
+    for (var a = 0; a < pts.length; a++) {
+      if (!alive[a]) continue;
+      var q = pts[a];
+      for (var f = 0; f < fresh.length; f++) {
+        var g0 = G[fresh[f]], d2 = (g0.x - q[0]) * (g0.x - q[0]) + (g0.y - q[1]) * (g0.y - q[1]) + (g0.z - q[2]) * (g0.z - q[2]);
+        if (d2 < nd2[a]) { nd2[a] = d2; near[a] = fresh[f]; }
+      }
+      if (nd2[a] < USED * USED) { alive[a] = 0; continue; }   // reached: used up
+      var fg = G[near[a]], il = 1 / Math.sqrt(nd2[a]), acc = pull[near[a]] || (pull[near[a]] = [0, 0, 0]);
+      acc[0] += (q[0] - fg.x) * il; acc[1] += (q[1] - fg.y) * il; acc[2] += (q[2] - fg.z) * il; any = true;
+    }
+    fresh = [];
+    if (!any) break;
+    for (var key in pull) {
+      var from = G[+key], pv = norm(pull[key]), wob = [gauss(.2), gauss(.2), gauss(.1)];
+      // toward the pull, a little of the way it was going, and a wander: wood winds, never ruler-straight
+      var dir = norm([pv[0] + from.d[0] * .3 + wob[0], pv[1] + from.d[1] * .3 + wob[1], pv[2] + from.d[2] * .3 + wob[2]]);
+      var np = [from.x + dir[0] * STEP, from.y + dir[1] * STEP, from.z + dir[2] * STEP];
+      if (from.kids.some(function (k) { return Math.hypot(G[k].x - np[0], G[k].y - np[1], G[k].z - np[2]) < STEP * .4; })) continue;
+      from.kids.push(G.length); fresh.push(G.length); G.push({ x: np[0], y: np[1], z: np[2], par: +key, kids: [], d: dir });
+    }
+  }
+  var i, g;
+  for (i = G.length - 1; i > 0; i--) {   // soften the zigzag a stepwise growth leaves
+    g = G[i]; if (g.kids.length !== 1 || g.z < Zb * .9) continue;
+    var pa = G[g.par], ch = G[g.kids[0]];
+    g.x = g.x * .7 + (pa.x + ch.x) * .15; g.y = g.y * .7 + (pa.y + ch.y) * .15; g.z = g.z * .7 + (pa.z + ch.z) * .15;
+  }
+  // Leonardo's rule from the tips inward (a child always comes after its parent): a branch's
+  // cross-section is about the sum of its children's.
+  for (i = G.length - 1; i >= 0; i--) {
+    g = G[i]; if (!g.kids.length) { g.r = 1; continue; }
+    var sum = 0; g.kids.forEach(function (k) { sum += Math.pow(G[k].r, 2.3); }); g.r = Math.pow(sum, 1 / 2.3);
+  }
+  var rt = G[0].r;
+  G.forEach(function (g) { g.h = g.z; g.gx = gx(g.x, g.z); g.gy = gy(g.y, g.z); });
+  // Chains of wood that move as one, each following its thickest child; the others start chains of
+  // their own. Thick wood turns little and slowly, thin wood more and faster. The trunk holds still.
+  // How the turn is shared down the chains: g per level, 1.55 when every twig swayed its own way.
+  // A lower g gives the big limbs more of the turn and the twigs less, at the same total at a tip,
+  // so whole sections of the crown move together instead of leaf by leaf.
+  var TG = 1 + .55 * P.twigOwn, TA = 0; for (var d = 0; d < 10; d++) TA += Math.min(.06, .006 * Math.pow(1.55, d));
+  var TA0 = 0; for (d = 0; d < 10; d++) TA0 += Math.pow(TG, d); TA /= TA0;
+  var stack = [[0, 0, -1]];
+  while (stack.length) {
+    var job = stack.pop(), at = job[0], depth = job[2], first = G[at];
+    var md = depth < 0 ? 0 : node(job[1], G[first.par].gx, G[first.par].gy, Math.atan2(first.d[1], first.d[0]),
+      Math.min(.06, TA * Math.pow(TG, depth)), Math.max(1, Math.round((18 + Math.min(depth, 9) * 7 + Math.floor(rr() * 6)) * P.treeSpeed)));   // whole turns a loop, so it still closes
+    for (;;) {
+      g = G[at]; g.m = md;
+      if (g.par >= 0) wood(G[g.par].gx, G[g.par].gy, g.gx, g.gy, Math.max(.02, P.shWood * g.r / rt), md);
+      if (!g.kids.length) break;
+      var kids = g.kids.slice().sort(function (p, q) { return G[q].r - G[p].r; });
+      for (var c = 1; c < kids.length; c++) stack.push([kids[c], md, depth + 1]);
+      at = kids[0];
+    }
+  }
+  // Leaves along the thin wood: clumps of a few leaves' worth of smaller blobs, so an outline is
+  // lumpy, not a coin.
+  var dbgLeaf = [], thin = Math.pow(20, 1 / 2.3), lv = [];
+  G.forEach(function (g) {
+    if (g.par < 0 || g.r > thin || g.z < Zb * .8) return;
+    for (var c = 0; c < 2; c++) {
+      // Deep in the crown the clumps are bigger, so its middle stops nearly all the light and only the
+      // rim is ragged: how far out this leaf sits, 0 at the middle to about 1 at the outline.
+      var dOut = Math.hypot(g.x / R, g.y / R, (g.z - Cz) / (CH / 2)), core = 1 + P.shCore * Math.max(0, Math.min(1, (.8 - dOut) / .5));
+      var r = (!g.kids.length ? .28 : .18 + .1 * rr()) * (.8 + .4 * rr()) * P.shClump * core;
+      lv.push([g.x + gauss(.15), g.y + gauss(.15), g.z + gauss(.12), r, g.m]);
+    }
+  });
+  var hLow = 1e9; lv.forEach(function (l) { hLow = Math.min(hLow, l[2]); });
+  lv.forEach(function (l) {
+    var ext = .00466 * (l[2] - hLow) / se, ph = rr() * 6.2832, cx = gx(l[0], l[2]), cy = gy(l[1], l[2]);
+    dbgLeaf.push([l[0], l[1], l[2], l[3]]);
+    for (var b = 0; b < 3; b++) {
+      var ba = rr() * 6.2832, bd = l[3] * (.25 + .45 * rr());
+      out.push(cx + Math.cos(ba) * bd, cy + Math.sin(ba) * bd, l[3] * (.45 + .3 * rr()), ext, ph + b * .3, l[4]);
+    }
+  });
+  window.shadeTree = { G: G, leaves: dbgLeaf, rt: rt, eye: cam.eye, sun: cam.sun };   // for drawing the tree itself, from the side
+  console.log('SHADETREE grew ' + G.length + ' steps from ' + pts.length + ' buds in ' + round + ' rounds');
+  // Centred on your line of sight: a random crown reaches further on one side, and with the sun
+  // straight behind you its shade then sat off to that side.
+  var mx = 0, my = 0, mw = 0;
+  for (var m = 0; m < out.length; m += 6) { var wm = out[m + 2] * out[m + 2]; mx += out[m] * wm; my += out[m + 1] * wm; mw += wm; }
+  var Rh = norm([cam.R[0], cam.R[1], 0]), off = (mx / mw - cam.eye[0]) * Rh[0] + (my / mw - cam.eye[1]) * Rh[1];
+  for (m = 0; m < out.length; m += 6) { out[m] -= off * Rh[0]; out[m + 1] -= off * Rh[1]; }
+  for (m = 0; m < nodes.n; m++) { nodes.px[m] -= off * Rh[0]; nodes.py[m] -= off * Rh[1]; }
+  seg.forEach(function (q) { q[0] -= off * Rh[0]; q[1] -= off * Rh[1]; q[2] -= off * Rh[0]; q[3] -= off * Rh[1]; });
+  var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (var j = 0; j < out.length; j += 6) { x0 = Math.min(x0, out[j]); x1 = Math.max(x1, out[j]); y0 = Math.min(y0, out[j + 1]); y1 = Math.max(y1, out[j + 1]); }
+  var side = Math.max(x1 - x0, y1 - y0) + 2;
+  castWind = windDir();
+  console.log('SHADETREE blobs ' + out.length / 6 + ' branches ' + nodes.n + ' box ' + side.toFixed(1) + ' recentred by ' + off.toFixed(2) + ' m');
+  var sv = new Float32Array(seg.length * 18);
+  seg.forEach(function (q, i) {
+    var dx = q[2] - q[0], dy = q[3] - q[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l * q[4] / 2, ny = dx / l * q[4] / 2;
+    sv.set([q[0] + nx, q[1] + ny, q[5], q[0] - nx, q[1] - ny, q[5], q[2] + nx, q[3] + ny, q[5],
+            q[0] - nx, q[1] - ny, q[5], q[2] - nx, q[3] - ny, q[5], q[2] + nx, q[3] + ny, q[5]], i * 18);
+  });
+  return { seg: sv, segN: seg.length * 6, nodes: nodes, data: new Float32Array(out), n: out.length / 6, box: [(x0 + x1 - side) / 2, (y0 + y1 - side) / 2, side, side], h: hLow };
+}
+
+// Each branch's turn this frame, composed down the tree: a branch's transform is its parent's
+// times its own rotation about where it joins. The push is the gust at the branch's base, times
+// how square the branch stands to the wind (a branch along the wind hardly turns), plus a sway at
+// its own rhythm. Every rhythm turns a whole number of times a loop, so the loop still closes.
+function shadeTurns(t) {
+  var N = castNT, xf = N.xf, wd = castWind, a = t * W0, k = P.wind / 2.5;
+  for (var i = 0; i < N.n; i++) {
+    var p = N.par[i], cx = N.px[i], cy = N.py[i];
+    if (p < 0) { xf.set([1, 0, 0, 0], 0); continue; }
+    // The gust where this branch's shade lies, the grass's own gust there: that's where you see them
+    // together. The branch itself stands a few metres back toward you, a second or two upwind.
+    var gust = .2 + smooth(.3, .85, gustWorld(cx, cy, t));
+    var face = N.dx[i] * wd[1] - N.dy[i] * wd[0];   // which way the wind turns it, and how much
+    var ang = N.amp[i] * k * (-face * gust * 1.4 + .45 * Math.sin(a * N.k[i] + N.ph[i]));
+    var c = Math.cos(ang), s = Math.sin(ang);
+    // own: p' = Rot(p - c) + c  ->  rotation (c, s), offset (cx - c cx + s cy, cy - s cx - c cy)
+    var ox = cx - c * cx + s * cy, oy = cy - s * cx - c * cy;
+    var pc = xf[p * 4], ps = xf[p * 4 + 1], pox = xf[p * 4 + 2], poy = xf[p * 4 + 3];
+    xf[i * 4] = pc * c - ps * s; xf[i * 4 + 1] = ps * c + pc * s;
+    xf[i * 4 + 2] = pc * ox - ps * oy + pox; xf[i * 4 + 3] = ps * ox + pc * oy + poy;
+  }
+}
+function uploadCast(c) {
+  if (!c) return;
+  if (!sgl) initCast();
+  sgl.bindBuffer(sgl.ARRAY_BUFFER, castP.v); sgl.bufferData(sgl.ARRAY_BUFFER, c.data, sgl.STATIC_DRAW);
+  if (c.seg) { sgl.bindBuffer(sgl.ARRAY_BUFFER, castP.sv); sgl.bufferData(sgl.ARRAY_BUFFER, c.seg, sgl.STATIC_DRAW); castSegN = c.segN; }
+  castN = c.n; castBox = c.box; castH = c.h;
+  castNT = c.nodes; castNT.h = Math.ceil(castNT.n / NTW); castNT.xf = new Float32Array(NTW * castNT.h * 4);
+  sgl.bindTexture(sgl.TEXTURE_2D, castP.nt);
+  sgl.texImage2D(sgl.TEXTURE_2D, 0, sgl.RGBA32F, NTW, castNT.h, 0, sgl.RGBA, sgl.FLOAT, castNT.xf);
+  sgl.texParameteri(sgl.TEXTURE_2D, sgl.TEXTURE_MIN_FILTER, sgl.NEAREST); sgl.texParameteri(sgl.TEXTURE_2D, sgl.TEXTURE_MAG_FILTER, sgl.NEAREST);
+}
+// The shade's colour, as the share of the sunlit light that still reaches it, per channel in linear
+// light, for a spot that sees none of the sky (first) and all of it (second); the shader mixes
+// them by how much sky the spot sees. Sunlit ground gets the sun, which weakens with sin(elevation),
+// plus the whole sky's blue light. Shade gets the sky it can see, about 5% of the sun through the
+// leaves (green), and a little bounced off the sunlit grass around it.
+function shadeLight(se) {
+  var Dh = Math.max(.05, se), SKY = .18;
+  var sun = [1.067, .993, .875], sky = [.736, 1.044, 1.339], leaf = [.43, 1.24, .31], grass = [.6, 1.2, .36];
+  function at(v) {
+    return [0, 1, 2].map(function (c) {
+      var lit = Dh * sun[c] + SKY * sky[c];
+      return (SKY * v * sky[c] + .05 * Dh * leaf[c] + .02 * (Dh + SKY) * grass[c]) / lit;
+    });
+  }
+  return [at(0), at(1)];
+}
+// The shade as it lies on the ground, drawn smaller on a narrow screen about the ground point at the
+// bottom middle. A phone sees the middle 15° of the view, where the crown's tip is nearly flat, so the
+// same shade at its real size filled the width as a dark band; narrowed, the phone sees the same
+// rounded crown on its bottom edge that a laptop does.
+function shownBox() {
+  // Narrowed to about half its width at a phone's width, so the crown's edge spans the screen and leaves
+  // by the bottom corners, as the owner drew it; its depth stays, so it rises as far up the grass as on
+  // a laptop. Shrunk in both ways with the width, it was a sliver under the browser's toolbar.
+  var k = Math.min(1, W / 720);
+  if (k >= 1) return castBox;
+  var d = add(add(cam.L, mul(cam.R, (cam.cx - cam.tx) / cam.F)), mul(cam.U, (cam.ty - H) / cam.F));
+  if (d[2] >= 0) return castBox;
+  var t = cam.eye[2] / -d[2], ay = cam.eye[1] + d[1] * t;
+  return [castBox[0], ay + (castBox[1] - ay) * k, castBox[2], castBox[3] * k];
+}
+function drawCast(t) {
+  if (!sgl || !castBox) return;
+  withGL(sgl, function () {
+    var g = sgl, u = function (p, n) { return g.getUniformLocation(p, n); };
+    function quad(p) { g.bindBuffer(g.ARRAY_BUFFER, castP.quad); var l = g.getAttribLocation(p, 'q'); g.enableVertexAttribArray(l); g.vertexAttribPointer(l, 2, g.FLOAT, false, 0, 0); g.drawArrays(g.TRIANGLES, 0, 3); }
+    // the leaves' shade, from above
+    g.bindFramebuffer(g.FRAMEBUFFER, castP.a.f); g.viewport(0, 0, CASTN, CASTN);
+    g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT);
+      g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);   // coverage 1 - (1-a)(1-a)...: light through stacked clumps
+      shadeTurns(t);
+      g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, castP.nt);
+      g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, NTW, castNT.h, g.RGBA, g.FLOAT, castNT.xf);
+      [0, 1, 2, 3].forEach(function (i) { g.disableVertexAttribArray(i); });
+      g.useProgram(castP.seg);
+      g.uniform4fv(u(castP.seg, 'gbox'), castBox); g.uniform1i(u(castP.seg, 'nt'), 1); g.uniform2f(u(castP.seg, 'nts'), NTW, castNT.h);
+      g.bindBuffer(g.ARRAY_BUFFER, castP.sv); attr(castP.seg, 'v', 3, 12, 0);
+      g.drawArrays(g.TRIANGLES, 0, castSegN);
+      [0, 1, 2, 3].forEach(function (i) { g.disableVertexAttribArray(i); });
+      g.useProgram(castP.clump);
+      g.uniform4fv(u(castP.clump, 'gbox'), castBox); g.uniform1i(u(castP.clump, 'nt'), 1); g.uniform2f(u(castP.clump, 'nts'), NTW, castNT.h);
+      g.uniform1f(u(castP.clump, 'time'), t); g.uniform1f(u(castP.clump, 'flut'), .02 * P.wind / 2.5 * P.twigOwn);
+      g.uniform1f(u(castP.clump, 'scl'), 2 * CASTN / castBox[2]); g.uniform1f(u(castP.clump, 'alpha'), P.shAlpha);
+      g.bindBuffer(g.ARRAY_BUFFER, castP.v);
+      attr(castP.clump, 'c', 4, 24, 0); attr(castP.clump, 'pn', 2, 24, 16);
+      g.drawArrays(g.POINTS, 0, castN);
+      [0, 1, 2, 3].forEach(function (i) { g.disableVertexAttribArray(i); });
+      g.disable(g.BLEND); g.activeTexture(g.TEXTURE0);
+    // blurred by the sun's width, at the crown's mean height
+    g.bindFramebuffer(g.FRAMEBUFFER, castP.b.f);
+    g.useProgram(castP.blur); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, castP.a.t);
+    g.uniform1i(u(castP.blur, 'm'), 0);
+    // Blur half-width: half the sun's width (.00466 rad) times the ray's length from the lowest
+    // layer down to the ground, height / sin(elevation); along the sun's direction it is longer
+    // again by 1 / sin(elevation). Higher layers soften their own clumps by the difference.
+    var se = Math.max(.1, cam.sun[2]), hr = castH * .00466 / se, sh = norm([cam.sun[0], cam.sun[1], 0]);
+    var tx0 = Math.max(.5 / CASTN, hr / castBox[2]), tl0 = Math.max(.5 / CASTN, hr / se / castBox[2]);
+    g.uniform2f(u(castP.blur, 'ax'), -sh[1] * tx0, sh[0] * tx0); g.uniform2f(u(castP.blur, 'al'), sh[0] * tl0, sh[1] * tl0);
+    quad(castP.blur);
+    // onto the screen
+    g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, SW2, SH2);
+    g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT);
+    g.useProgram(castP.show); g.bindTexture(g.TEXTURE_2D, castP.b.t); g.uniform1i(u(castP.show, 'm'), 0);
+    ['eye', 'L', 'R', 'U'].forEach(function (n) { g.uniform3fv(u(castP.show, n), cam[n]); });
+    var sl = shadeLight(cam.sun[2]), hm = castH + P.limb * P.shDome;
+    g.uniform3fv(u(castP.show, 'c0'), sl[0]); g.uniform3fv(u(castP.show, 'c1'), sl[1]);
+    g.uniform2f(u(castP.show, 'ov'), -cam.sun[0] / se * hm / castBox[2], -cam.sun[1] / se * hm / castBox[3]);
+    g.uniform1f(u(castP.show, 'ring'), P.limb * .7 / castBox[2]);
+    g.uniform4fv(u(castP.show, 'gbox'), shownBox());
+    g.uniform1f(u(castP.show, 'fhz'), cam.horizon); g.uniform1f(u(castP.show, 'frise'), RISE); g.uniform1f(u(castP.show, 'fcx'), cam.cx);
+    g.uniform1f(u(castP.show, 'F'), cam.F); g.uniform1f(u(castP.show, 'tx'), cam.tx); g.uniform1f(u(castP.show, 'ty'), cam.ty);
+    g.uniform1f(u(castP.show, 'k'), H / SH2); g.uniform1f(u(castP.show, 'ch'), SH2);
+    quad(castP.show);
+  });
+}
+// Sky keys: the middle blue at half the sky, below the title; pale only in the last tenth, since a
+// wider pale band read too bright. A straight blend between keys bends at each one, and the bend
+// reads as a line across the sky, so the keys are joined by a smooth curve sampled into many stops.
+var SKY_KEYS = [[0, '#2468cc'], [.5, '#4b93e2'], [.9, '#6ea6e6'], [1, '#8dbbec']];
+function skyStops() {
+  var xs = SKY_KEYS.map(function (k) { return k[0]; }), n = xs.length, out = [];
+  var ch = [0, 1, 2].map(function (c) {
+    var ys = SKY_KEYS.map(function (k) { return parseInt(k[1].slice(1 + 2 * c, 3 + 2 * c), 16); });
+    var d = [], m = [];   // monotone cubic (Fritsch-Carlson): smooth, and never overshoots past a key
+    for (var i = 0; i < n - 1; i++) d.push((ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]));
+    m[0] = d[0]; m[n - 1] = d[n - 2];
+    for (i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : 3 * (d[i - 1] + d[i]) / ((2 * d[i] + d[i - 1]) / d[i - 1] + (d[i] + 2 * d[i - 1]) / d[i]);
+    return function (x) {
+      for (var i = 0; i < n - 2 && x > xs[i + 1]; i++);
+      var h = xs[i + 1] - xs[i], t = (x - xs[i]) / h, t2 = t * t, t3 = t2 * t;
+      return (2*t3 - 3*t2 + 1) * ys[i] + (t3 - 2*t2 + t) * h * m[i] + (-2*t3 + 3*t2) * ys[i + 1] + (t3 - t2) * h * m[i + 1];
+    };
+  });
+  for (var j = 0; j <= 20; j++) {
+    var x = j / 20;
+    out.push([x, 'rgb(' + ch.map(function (f) { return Math.round(Math.max(0, Math.min(255, f(x)))); }).join(',') + ')']);
+  }
+  return out;
+}
+function drawBack() {
+  var g = document.getElementById('bg').getContext('2d'), hz = cam.horizon;
+  g.setTransform(CH / H, 0, 0, CH / H, 0, 0);
+  var sky = g.createLinearGradient(0, 0, 0, Math.max(60, hz));
+  skyStops().forEach(function (s) { sky.addColorStop(s[0], s[1]); });
+  g.fillStyle = sky;
+  if (/[?&]nosky/.test(location.search)) g.clearRect(0, 0, W, H); else g.fillRect(0, 0, W, H);
+  // The far edge: three ranges of hills, sharp. Air between scatters the sky's blue in, so each farther
+  // range is paler and bluer, and the nearest is the deepest green, running on into the field.
+  // Positions are taken in the 1440-wide frame, so a window's width never moves them.
+  var HILLS = [[84, P.cHillFar, .0021, 1.3], [50, P.cHillMid, .0034, 4.1], [22, P.cHillNear, .0052, 2.2]].map(function (h) { return [h[0] * P.hillK].concat(h.slice(1)); });
+  function hillY(h, x) {
+    var dx = x - cam.cx + 720;
+    var y = .5 + .32 * Math.sin(dx * h[2] + h[3]) + .18 * Math.sin(dx * h[2] * 2.7 + h[3] * 3);
+    // A hill's ground stays round; roughening it made mountains. Only a faint fuzz of growth on the crest.
+    return hz - h[0] * y;
+  }
+  // Each hill has a real cross-section (flat crest, steepest halfway down, flat foot) lit by the
+  // scene's sun, its light picked from the blades' own greens, mid to lit, plus the hill's distance
+  // tint. One flat green read as a cut-out; patterns painted on the screen read as hollows wherever
+  // they darkened the middle, and lightening toward white made the hills paler than the grass.
+  var se = P.sunEl * RAD, sa = P.sunAz * RAD, S = [Math.sin(sa) * Math.cos(se), -Math.cos(sa) * Math.cos(se), Math.sin(se)];   // across, toward you, up
+  var AMAX = 24 * RAD, T0 = .2, T1 = .6, cm = hex(P.cMid), cl = hex(P.cLit), avg = hex('#5a8d51'), sc = CH / H;
+  function hash1(n) { var v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); }
+  function soft(x, y, k) {   // value noise, smooth across x and between rows of y
+    function row(j) { var i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f), o = j * 17.3 + k * 311.7; return hash1(i + o) * (1 - u) + hash1(i + 1 + o) * u; }
+    var j = Math.floor(y), f = y - j, u = f * f * (3 - 2 * f); return row(j) * (1 - u) + row(j + 1) * u;
+  }
+  var hillBuf = drawBack.buf || (drawBack.buf = document.createElement('canvas'));
+  HILLS.forEach(function (h, hi) {
+    var tint = hex(h[1]).map(function (v, j) { return v - avg[j]; });
+    function col(t) { return [0, 1, 2].map(function (j) { return Math.round(Math.min(1, Math.max(0, cm[j] + (cl[j] - cm[j]) * t + tint[j])) * 255); }); }
+    var c0 = col(T0);
+    g.fillStyle = 'rgb(' + c0.join(',') + ')';   // the crest's own colour, so its smoothed edge matches what's painted inside
+    g.beginPath();
+    g.moveTo(0, hz + 2);
+    for (var x = 0; x <= W + 3; x += 3) g.lineTo(x, hillY(h, x));
+    g.lineTo(W, hz + 2);
+    g.fill();
+    var py0 = Math.max(0, Math.floor((hz - h[0]) * sc)), py1 = Math.min(CH, Math.ceil((hz + 2) * sc));
+    if (py1 <= py0) return;
+    var rows = py1 - py0, img = new ImageData(CW, rows), d = img.data;   // a fresh buffer drawn over the fill: reading the canvas back cost far more than the painting
+    var c00 = cm[0] + tint[0], c01 = cm[1] + tint[1], c02 = cm[2] + tint[2], k0 = cl[0] - cm[0], k1 = cl[1] - cm[1], k2 = cl[2] - cm[2];
+    var NU = 128, TY = new Float32Array(NU + 1);   // the slope's profile down the hill, looked up instead of a tan and sin per pixel
+    for (var i = 0; i <= NU; i++) TY[i] = Math.tan(AMAX * Math.sin(Math.PI * i / NU));
+    // The randomness is broad, so it's worked out on a coarse grid (8 by 4 pixels) and blended between.
+    var GX = 8, GY = 4, nx = Math.ceil(CW / GX) + 2, ny = Math.ceil(rows / GY) + 2, N = new Float32Array(nx * ny);
+    for (var j = 0; j < ny; j++) for (i = 0; i < nx; i++) N[j * nx + i] = (.5 - soft(i * GX / sc * .003, (py0 + j * GY) / sc * .02, 3 + hi)) * .08;
+    var kT = (T1 - T0) / (.83 - S[2]);   // .83: the steepest face's light
+    for (var px = 0; px < CW; px++) {
+      var x = px / sc, cy = hillY(h, x), dcy = (hillY(h, x + 2) - hillY(h, x - 2)) / 4, span = hz - cy + 1;
+      var gi = px / GX, i0 = Math.floor(gi), fx = gi - i0;
+      for (var py = Math.max(py0, Math.ceil(cy * sc) + 1); py < py1; py++) {
+        var u = Math.min(1, (py / sc - cy) / span);
+        var ty = TY[Math.round(u * NU)], tx = dcy * 2 * (1 - u);   // a crest falling to the right is a flank facing right
+        var L = (tx * S[0] + ty * S[1] + S[2]) / Math.sqrt(tx * tx + ty * ty + 1);
+        var gj = (py - py0) / GY, j0 = Math.floor(gj), fy = gj - j0, b = j0 * nx + i0;
+        var nz = (N[b] * (1 - fx) + N[b + 1] * fx) * (1 - fy) + (N[b + nx] * (1 - fx) + N[b + nx + 1] * fx) * fy;
+        var t = T0 + Math.max(0, L - S[2]) * kT + nz, o = ((py - py0) * CW + px) * 4;
+        d[o] = (c00 + k0 * t) * 255; d[o + 1] = (c01 + k1 * t) * 255; d[o + 2] = (c02 + k2 * t) * 255; d[o + 3] = 255;   // the array clamps and rounds
+      }
+    }
+    hillBuf.width = CW; hillBuf.height = rows; hillBuf.getContext('2d').putImageData(img, 0, 0);
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(hillBuf, 0, py0); g.restore();
+  });
+  // The far field is a mat: past a few tens of metres a real field has more blades per pixel than
+  // any count drawn, so no ground shows. Its colour is the blades' own average, so where the drawn
+  // blades thin out nothing shows through but more grass. The near ground stays dark, the soil and
+  // shade between stems, darker than the darkest blade (L .37 against .44): ground lighter than
+  // the dark blades made them stick out, and showed through as light gaps.
+  var MATK = .8;
+  var bcm = bladeCols().map(hex), mat = '#' + [0, 1, 2].map(function (j) { var v = (bcm[0][j] + bcm[1][j] + bcm[2][j] + bcm[3][j]) / 4 * MATK; return ('0' + Math.round(v * 255).toString(16)).slice(-2); }).join('');
+  var ftop = Math.min(hz, fieldTop(0) - RISE), field = g.createLinearGradient(0, ftop, 0, Math.max(ftop + 1, H));
+  field.addColorStop(0, mat);
+  field.addColorStop(.45, mat);
+  field.addColorStop(1, P.cFieldBot);
+  g.fillStyle = field;
+  g.beginPath(); g.moveTo(0, H);
+  for (var fx = 0; fx <= W + 4; fx += 4) g.lineTo(fx, fieldTop(fx));
+  g.lineTo(W, H); g.fill();
+}
+var blades = [];
+// The field ends at a gentle rise 20 units above the horizon, a few tens of metres out,
+// so the hills stand behind it. Flat ground running all the way to the hills put the field's far
+// edge about 100 m off, and the horizon felt too far away.
+var RISE = 20;
+function fieldTop(x) {
+  var dx = x - cam.cx + 720;   // in the 1440-wide frame, as the hills are
+  return cam.horizon - RISE * (1 + .3 * Math.sin(dx / 330 + 1.1) + .12 * Math.sin(dx / 131 + .3));
+}
+// The blades are laid out on the GPU, once, by a vertex shader that writes each blade's numbers into a
+// buffer (transform feedback). Each blade is a function of its index, so no blade depends on the one before.
+// The field is cut into strips SW wide, counted from the view's middle, each holding the same rows of blades
+// in every window, and a window lays out the strips it covers: so every window shape shows the same blades
+// where they overlap, and the live hero's first frame is the baked still's. Laid out across the window's
+// width instead, a 16:10 window and the 3:1 still had different blades, which shimmered as the hero faded in.
+// A blade's randoms are hashes of its strip and row; the index runs row by row, so depth rises with it and
+// the blades come out far to near without a sort. The clumps, damp patches and dung spots are the same functions of ground position as the
+// CPU version's, with integer hashes in place of sin() ones: the sin() hash gave different answers on a GPU,
+// and the CPU layout took about 400 ms of a slow phone's start (first frame 0.7 s, now 0.3 s, CPU slowed 4x).
+var LAY_VS = '#version 300 es\n' +
+  'precision highp float; precision highp int;\n' +
+  'uniform float rows, SW, Hd, hz, ccx, RISEu, LB, LK, glen, moist, moistK, moistY, gmid, wside; uniform uint gs0; uniform int s0, ns;\n' +
+  'uniform vec3 ceye, cL, cR, cU; uniform float cF, ctx, cty;\n' +
+  'out vec4 o0; out vec2 o1; out vec3 o2;\n' +
+  'uint hs(uint x) { x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16; return x; }\n' +
+  'float hb(uint i, uint k) { return float(hs(i * 0x9E3779B9U + hs(k + 0x632BE5ABU)) >> 8) / 16777216.; }\n' +   // 24 bits, so it stays under 1 as a float
+
+  'uniform uint pseed;\n' +
+  'float hc(int i, int j, uint k) { return float(hs(uint(i) + hs(uint(j) + hs(k + pseed * 0x1000193U))) >> 8) / 16777216.; }\n' +   // pseed picks one layout of the clumps, patches and spots
+
+  'float gs(uint i, uint k, float s) { return sqrt(-2. * log(1. - hb(i, k))) * cos(6.2832 * hb(i, k + 1U)) * s; }\n' +
+  'float fieldTop(float x) { float dx = x - ccx + 720.; return hz - RISEu * (1. + .3 * sin(dx / 330. + 1.1) + .12 * sin(dx / 131. + .3)); }\n' +
+  'float pn(float x, float y) { float i = floor(x), j = floor(y), fx = x - i, fy = y - j, sx = fx * fx * (3. - 2. * fx), sy = fy * fy * (3. - 2. * fy);\n' +
+  '  float a = hc(int(i), int(j), gs0), b = hc(int(i) + 1, int(j), gs0), c = hc(int(i), int(j) + 1, gs0), d = hc(int(i) + 1, int(j) + 1, gs0);\n' +
+  '  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy; }\n' +
+  'float nitro(float x, float y) { const float NC = 1.2; int ci = int(floor(x / NC)), cj = int(floor(y / NC)); float n = 0.;\n' +
+  '  for (int i = ci - 1; i <= ci + 1; i++) for (int j = cj - 1; j <= cj + 1; j++) {\n' +
+  '    if (hc(i, j, 11U) > .5) continue;\n' +
+  '    float px = (float(i) + hc(i, j, 12U)) * NC, py = (float(j) + hc(i, j, 13U)) * NC, rad = .25 + .25 * hc(i, j, 14U);\n' +
+  '    float e = length(vec2(x - px, y - py)) / rad; if (e < 1.) n = max(n, 1. - e * e * (3. - 2. * e)); }\n' +
+  '  return n; }\n' +
+  'vec2 squeeze(vec2 g, float ky) { vec2 fw = normalize(cL.xy), o = g - ceye.xy; float f = dot(o, fw), sd = o.x * fw.y - o.y * fw.x;\n' +
+  '  if (f > 0.) f = 15. * log(1. + f / 15.); f /= ky; return ceye.xy + fw * f + vec2(fw.y, -fw.x) * sd; }\n' +
+  'void main() { int iv = gl_VertexID, row = iv / ns, s = s0 + iv - row * ns; uint i = uint(row) * 4096U + uint(s + 2048);\n' +   // i names the blade
+  '  float t = pow((float(row) + hb(i, 0U)) / rows, 3.5);\n' +   // crowded toward the horizon, and rising with the row
+  '  float bx = ccx + (float(s) + hb(i, 1U)) * SW, top = fieldTop(bx), y = top - 4. + t * (Hd + 70. - top);\n' +
+  '  vec3 d = cL + cR * (bx - ctx) / cF + cU * (cty - y) / cF; float k = ceye.z / max(-d.z, .02); float gx = ceye.x + d.x * k, gy = ceye.y + d.y * k;\n' +
+  '  const float CS = .35; int ci = int(floor(gx / CS)), cj = int(floor(gy / CS)); float best = 1e9, bdx = 0.; int bi = 0, bj = 0;\n' +
+  '  for (int a = ci - 1; a <= ci + 1; a++) for (int b = cj - 1; b <= cj + 1; b++) {\n' +
+  '    float px = (float(a) + hc(a, b, 1U)) * CS, py = (float(b) + hc(a, b, 2U)) * CS, e = (gx - px) * (gx - px) + (gy - py) * (gy - py);\n' +
+  '    if (e < best) { best = e; bi = a; bj = b; bdx = (gx - px) * cR.x + (gy - py) * cR.y; } }\n' +
+  '  float dist = k * length(d.xy), w = d.z < -.005 ? clamp((20. - dist) / 12., 0., 1.) : 0.;\n' +
+  '  float ta = hc(bi, bj, 3U), th = hc(bi, bj, 4U), side = bdx / CS;\n' +
+  '  float hsz = w * (.72 + .56 * th) * (.85 + hb(i, 2U) * .3) + (1. - w) * (.55 + hb(i, 3U) * .7);\n' +
+  '  float len = (LB + pow(t, 1.3) * glen * LK) * hsz;\n' +
+  '  float lean = w * (wside * .12 + (ta - .5) * .26 + side * .25 + gs(i, 4U, .06)) + (1. - w) * (wside * (.12 + .1 * sin((bx - ccx + 720.) / 170. + y / 60.)) + gs(i, 6U, .13));\n' +
+  '  float wc = clamp((-d.z - .005) / .02, 0., 1.);\n' +
+  '  vec2 mg = squeeze(vec2(gx, gy), moistY) / moist; float ms = pn(mg.x, mg.y) * .75 + pn(mg.x * 2.7 + 3., mg.y * 2.7) * .25;\n' +
+  '  float v = gmid + wc * ((.5 - ms) * moistK - .45 * nitro(gx, gy)) + gs(i, 8U, .15), r = clamp(v, 0., .999);\n' +
+  '  float c = r <= .18 ? 0. : r >= .95 ? 3. : r < .51 ? (r - .18) / .33 : r < .78 ? 1. + (r - .51) / .27 : 2. + (r - .78) / .17;\n' +
+  '  o0 = vec4(bx, y, len, lean); o1 = vec2((1.8 + t * 2.4) * (.7 + .6 * hb(i, 10U)), hb(i, 11U) * 6.2832); o2 = vec3(c, .55 + t * .4, 0.);\n' +
+  '  gl_Position = vec4(0.); }';
+var layProg = (function () {
+  function sh(type, src) { var x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x);
+    if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; }
+  var p = gl.createProgram();
+  gl.attachShader(p, sh(gl.VERTEX_SHADER, LAY_VS));
+  gl.attachShader(p, sh(gl.FRAGMENT_SHADER, '#version 300 es\nprecision mediump float; out vec4 c; void main() { c = vec4(0.); }'));
+  gl.transformFeedbackVaryings(p, ['o0', 'o1', 'o2'], gl.INTERLEAVED_ATTRIBS);
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  return p;
+})();
+var grassVAO = null, emptyVAO = gl.createVertexArray(), bladeBuf = gl.createBuffer(), tfo = gl.createTransformFeedback();
+// Which layout of the clumps, damp patches and spots: 5 of 40 tried, picked 2026-11-30 for its mostly dark-green centre.
+var PSEED = 5;
+function layGrass() {
+  // As many blades a strip as a 16:9 window had across its width (grassN thousand over 1600 units), and on a phone
+  // 1.3 times that, the density it had: a phone's still is its own, so its blades needn't be a laptop's.
+  var SW = 32, phone = window.heroStill(innerWidth, innerHeight) === 'tall';
+  var rows = Math.round(P.grassN * (quality >= 3 ? 550 : 1000) / 1600 * SW * (phone ? 1.3 : 1));
+  var s0 = Math.floor((-80 - cam.cx) / SW), ns = Math.ceil((W + 80 - cam.cx) / SW) - s0, nb = rows * ns;   // 80 past each edge, for the blades leaning in
+  gl.bindBuffer(gl.ARRAY_BUFFER, bladeBuf); gl.bufferData(gl.ARRAY_BUFFER, nb * 36, gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, null);
+  gl.useProgram(layProg);
+  function u(n, v) { gl.uniform1f(gl.getUniformLocation(layProg, n), v); }
+  u('rows', rows); u('SW', SW); u('Hd', H);
+  gl.uniform1i(gl.getUniformLocation(layProg, 's0'), s0); gl.uniform1i(gl.getUniformLocation(layProg, 'ns'), ns); u('hz', cam.horizon); u('ccx', cam.cx); u('RISEu', RISE);
+  u('LB', P.lenBase); u('LK', P.lenK); u('glen', P.grassLen); u('moist', P.moist); u('moistK', P.moistK); u('moistY', P.moistY); u('gmid', P.grassMid); u('wside', WSIDE);
+  gl.uniform1ui(gl.getUniformLocation(layProg, 'gs0'), 7 + P.groundSeed * 31);
+  gl.uniform1ui(gl.getUniformLocation(layProg, 'pseed'), PSEED);
+  ['eye', 'L', 'R', 'U'].forEach(function (n) { gl.uniform3fv(gl.getUniformLocation(layProg, 'c' + n), cam[n]); });
+  u('cF', cam.F); u('ctx', cam.tx); u('cty', cam.ty);
+  gl.bindVertexArray(emptyVAO);
+  gl.enable(gl.RASTERIZER_DISCARD);
+  gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, tfo);
+  gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, bladeBuf);
+  gl.beginTransformFeedback(gl.POINTS); gl.drawArrays(gl.POINTS, 0, nb); gl.endTransformFeedback();
+  gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
+  gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
+  gl.disable(gl.RASTERIZER_DISCARD);
+  gl.bindVertexArray(null);
+  // One blade's ribbon: GS pieces, two corners at each step (u along it, side -1 or 1), shared by every blade.
+  if (!grassVAO) {
+    var GS = 5, corner = [], ix = [];
+    for (var k = 0; k <= GS; k++) corner.push(k / GS, -1, k / GS, 1);
+    for (k = 0; k < GS; k++) { var q = k * 2; ix.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
+    grassVAO = gl.createVertexArray(); gl.bindVertexArray(grassVAO);
+    var cb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, cb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(corner), gl.STATIC_DRAW);
+    var lk = gl.getAttribLocation(grassProg, 'gk'); gl.enableVertexAttribArray(lk); gl.vertexAttribPointer(lk, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, bladeBuf);
+    [['g0', 4, 0], ['g1a', 2, 16], ['g2', 3, 24]].forEach(function (a) {
+      var l = gl.getAttribLocation(grassProg, a[0]); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, a[1], gl.FLOAT, false, 36, a[2]); gl.vertexAttribDivisor(l, 1); });
+    var eb = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, eb); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW);
+    gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
+  }
+  scene.grass = nb;
+}
+// The same wind as the tree's, seen on the ground: the gusts lean the blades as they
+// travel across the screen with the wind, with a quicker ripple on top and each blade's own tremble.
+// Drawn on the GPU with the tree: 9000 strokes on a 2D canvas took 29 ms a frame.
+var grassProg = program(
+  'attribute vec4 g0; attribute vec2 g1a, gk; attribute vec3 g2; uniform float time, wind, hw, vary, sheen, gbend, gsize; uniform vec2 gref; uniform vec3 ceye, cL, cR, cU; uniform float cF, ctx, cty; uniform vec3 gcols[4], gavg, glight; varying vec4 vc;\n' +
+  'const float W0 = ' + W0.toFixed(8) + ';\n' +
+  GUST +
+  'void main() { vec4 g1 = vec4(g1a, gk); float x = g0.x, y = g0.y, len = g0.z, u = g1.z;\n' +
+  '  float xs = (x - gref.x) / gsize, ys = (y - gref.y) / gsize;\n' +
+  // where this blade stands on the ground, so it reads the same gust as the branches over it.
+  // Past about 100 m (Z1) the true ground runs off to the horizon and the rise sits above it, so
+  // rows there keep going out at the pace they had at Z1 instead: holding them all at one distance
+  // made the back of the field one band that only changed sideways.
+  '  vec3 cd = cL + cR * (x - ctx) / cF + cU * (cty - y) / cF; float z = -cd.z, Z1 = .009, c = ceye.z * length(cd.xy);\n' +
+  '  float dh = z > Z1 ? c / z : c * (2. * Z1 - z) / (Z1 * Z1); vec2 gp = ceye.xy + normalize(cd.xy) * dh;\n' +
+  '  float gw = gustAt(gp);\n' +
+  '  float gust = smoothstep(.3, .85, gw);\n' +
+  '  float stiff = .35 + .65 * fract(g1.y * 3.7);\n' +   // blades give to the same gust by different amounts, so a patch is not combed flat
+  '  float lean = g0.w + ' + WSIDE + '. * wind * gbend * stiff * (.36 * gust + .07 * sin(dot(gp, gwd) * 11. + (gp.y * gwd.x - gp.x * gwd.y) * 4. - time * W0 * 20.) + .025 * sin(time * W0 * 41. + g1.y));\n' +
+  // a blade that leans arches: its tip falls by its droop, more the further it leans
+  '  float fall = g2.z * min(1., abs(lean) * 1.6);\n' +
+  '  vec2 p0 = vec2(x, y), p1 = p0 + vec2(lean * len * .25, -len * .62), p2 = p0 + vec2(lean * len * (1. + fall * .3), -len * (1. - fall));\n' +
+  '  vec2 p = mix(mix(p0, p1, u), mix(p1, p2, u), u), tg = normalize(mix(p1 - p0, p2 - p1, u));\n' +
+  '  p += vec2(-tg.y, tg.x) * g1.w * g1.x * .5 * (1. - .88 * u);\n' +   // a blade narrows to a point
+  '  gl_Position = vec4(p.x / hw - 1., 1. - p.y / 405., 0., 1.); float ci = min(g2.x, 2.999); int i0 = int(floor(ci)); vec3 gc0 = gcols[0];\n' +
+  '  if (i0 == 1) gc0 = gcols[1]; else if (i0 == 2) gc0 = gcols[2];\n' +
+  '  vec3 gc1 = i0 == 0 ? gcols[1] : i0 == 1 ? gcols[2] : gcols[3];\n' +
+  '  vec3 col = clamp(mix(gavg, mix(gc0, gc1, ci - float(i0)), vary), 0., 1.);\n' +
+  '  float gc = smoothstep(-.2, 1.4, gw); gc *= gc;\n' +   // the colour takes a much softer curve than the bend, so a gust's paler patch has no edge you can find
+  '  col = mix(col, glight, sheen * gc * .55);\n' +   // a bent blade turns its pale flat side to you
+  '  col *= .78 + .22 * u;\n' +
+  '  vc = vec4(col * g2.y, g2.y); }',
+  'precision mediump float; varying vec4 vc; void main() { gl_FragColor = vc; }');
+function drawGrass(t) {
+  gl.disable(gl.DEPTH_TEST);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.useProgram(grassProg);
+  gl.uniform1f(gl.getUniformLocation(grassProg, 'time'), t);
+  gl.uniform1f(gl.getUniformLocation(grassProg, 'wind'), P.wind);
+  gl.uniform1f(gl.getUniformLocation(grassProg, 'hw'), W / 2);
+  gl.uniform1f(gl.getUniformLocation(grassProg, 'vary'), P.grassVar);
+  gl.uniform1f(gl.getUniformLocation(grassProg, 'sheen'), P.sheen);
+  gl.uniform1f(gl.getUniformLocation(grassProg, 'gbend'), P.grassBend);
+  gl.uniform1f(gl.getUniformLocation(grassProg, 'gsize'), P.gustSize);
+  var foot = screen([0, 0, 0]) || [W, cam.horizon];
+  gl.uniform2f(gl.getUniformLocation(grassProg, 'gref'), foot[0], cam.horizon);
+  gustUniforms(gl, grassProg);
+  ['eye', 'L', 'R', 'U'].forEach(function (n) { gl.uniform3fv(gl.getUniformLocation(grassProg, 'c' + n), cam[n]); });
+  gl.uniform1f(gl.getUniformLocation(grassProg, 'cF'), cam.F); gl.uniform1f(gl.getUniformLocation(grassProg, 'ctx'), cam.tx); gl.uniform1f(gl.getUniformLocation(grassProg, 'cty'), cam.ty);
+  var bc = bladeCols().map(hex);
+  gl.uniform3fv(gl.getUniformLocation(grassProg, 'gcols'), [].concat.apply([], bc));
+  gl.uniform3fv(gl.getUniformLocation(grassProg, 'gavg'), [0, 1, 2].map(function (j) { return (bc[0][j] + bc[1][j] + bc[2][j] + bc[3][j]) / 4; }));
+  gl.uniform3fv(gl.getUniformLocation(grassProg, 'glight'), hex(P.cGust));
+  gl.bindVertexArray(grassVAO);
+  gl.drawElementsInstanced(gl.TRIANGLES, 30, gl.UNSIGNED_SHORT, 0, scene.grass);
+  gl.bindVertexArray(null);
+  gl.disable(gl.BLEND);
+}
+
+// ---- putting it together -------------------------------------------------
+// Wind time runs at the speed setting, so changing speed never makes it jump.
+var Q = new URLSearchParams(location.search);
+var fixedT = Q.has('time') ? +Q.get('time') : null;
+var still = fixedT != null || matchMedia('(prefers-reduced-motion: reduce)').matches;
+var windT = 0, last = null, benchN = 0, benchMs = 0;
+// The wind starts at the first frame, from time 0, the moment the stills are baked at, so the hero replaces its still
+// with no visible change. Held through a fade first, the grass sat still for about a second, which read as slow.
+var goAt = null;
+function draw() {
+  var t = fixedT != null ? fixedT : windT;
+  gl.viewport(0, 0, CW, CH); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  drawGrass(t); drawCast(t);
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (quality === 5) { last = null; return; }   // the saved picture is showing
+  if (paused) { last = null; return; }   // out of view: the wind waits, and picks up where it stopped
+  var fps = quality >= 4 ? Math.min(30, P.fps) : P.fps;
+  // The frame-rate setting: skip this tick if the last drawn frame is too recent.
+  if (last != null && now - last < 1000 / fps - 3) return;
+  var dt = last == null ? 0 : now - last;
+  // The wind rises over half a second, so the grass eases into moving instead of jerking.
+  if (goAt == null) goAt = now;
+  var rise = Math.min(1, (now - goAt) / 500); rise = rise * rise * (3 - 2 * rise);
+  windT = (windT + Math.min(.1, dt / 1000) * P.windSpeed * rise) % LOOP;
+  // Slow frames: after 40 that average well over what was asked for, draw one step less.
+  // While the page around the hero plays a video, the decoding slows frames for a while; that says nothing
+  // about the device, and a step down redraws the scene, which read as the grass resetting.
+  if (busy) { slowT = 0; slowN = -10; }
+  else if (dt > 0 && dt < 200) { if (slowN >= 0) slowT += dt; slowN++; }
+  if (slowN >= 40) {
+    var avg = slowT / slowN;
+    slowT = 0; slowN = -10;   // the frames right after a rebuild don't count
+    if (avg > Math.max(24, 1400 / fps)) { autoQ++; rebuild(); }
+  }
+  last = now;
+  draw();
+}
+var slowT = 0, slowN = -10, busy = false, paused = false;
+function rebuild() {
+  var t0 = performance.now();
+  quality = Math.min(5, P.quality + autoQ);
+  // Level 5 hides the drawing; the saved picture behind it is what shows.
+  document.getElementById('hero').classList.toggle('still', quality === 5);
+  if (quality === 5) return;
+  measure();
+  setCamera();
+  drawBack(); layGrass(); uploadCast(buildShadeTree());
+  draw();
+  if (!window.heroDrawnAt) window.heroDrawnAt = performance.now();   // the first frame, drawn here even with reduced motion; the page around it waits for it
+  var ms = Math.round(performance.now() - t0);
+  // One line a test can read: where the horizon and sun fall, and the tones.
+  console.log('CHECK ' + JSON.stringify({ horizon: +cam.horizon.toFixed(1), sun: cam.sunPx.map(function (v) { return +v.toFixed(1); }),
+    clumps: castN, ms: ms }));
+}
+
+// ---- panel ---------------------------------------------------------------
+// Three clicks on the title's full stop open it. Nothing marks it, like the lighthouse's lantern: it is
+// for tuning, not for visitors. Nothing is saved, so a reload is back to the defaults; it is built on
+// first open, so a visitor who never opens it pays only for this code.
+var panel = document.getElementById('panel'), toggle = document.getElementById('toggle'), pending = false;
+function changed() {
+  autoQ = 0;
+  if (pending) return;
+  pending = true;
+  requestAnimationFrame(function () { pending = false; rebuild(); });
+}
+function buildPanel() {
+  panel.innerHTML = '';
+  GROUPS.forEach(function (grp) {
+    var h = document.createElement('h4');
+    h.textContent = grp[0];
+    panel.appendChild(h);
+    grp[1].forEach(function (r) {
+      var row = document.createElement('div'), lab = document.createElement('label'), val = document.createElement('span'), inp = document.createElement('input');
+      row.className = 'row'; lab.textContent = r[1]; val.className = 'v'; val.textContent = P[r[0]];
+      inp.type = 'range'; inp.min = r[2]; inp.max = r[3]; inp.step = r[4]; inp.value = P[r[0]];
+      inp.addEventListener('input', function () { P[r[0]] = +inp.value; val.textContent = inp.value; changed(); });
+      row.appendChild(lab); row.appendChild(val); row.appendChild(inp);
+      panel.appendChild(row);
+    });
+  });
+  function btn(text, fn) { var b = document.createElement('span'); b.className = 'btn'; b.textContent = text; b.addEventListener('click', fn); panel.appendChild(b); }
+  btn('reset', function () { P = Object.assign({}, DEF); buildPanel(); changed(); });
+  btn('copy settings', function () { navigator.clipboard.writeText(JSON.stringify(P, null, 1)); });
+}
+function showPanel(on) {
+  if (on && !panel.childNodes.length) buildPanel();
+  panel.hidden = toggle.hidden = !on;
+}
+toggle.addEventListener('click', function () { showPanel(false); });
+if (/[?&]panel(&|$)/.test(location.search)) showPanel(true);
+
+measure();
+var resizeTimer = 0;
+addEventListener('resize', function () {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(function () {
+    measure();
+    rebuild();
+  }, 150);
+});
+// What the page around it reads and sets: the camera and frame height (for where its sky meets the horizon), the
+// sky's colours, whether a clip is playing, and stats. window.heroDrawnAt is set at the first drawn frame.
+window.hero = { cam: function () { return cam; }, H: function () { return H; }, skyStops: skyStops, busy: function (on) { busy = !!on; },
+  pause: function (on) { paused = !!on; },   // the page around says when the hero is out of view
+  stats: function () { return { quality: quality, autoQ: autoQ, busy: busy, paused: paused }; } };
+rebuild();
+if (!still) requestAnimationFrame(frame);
+})();
+</script>
