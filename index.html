@@ -239,22 +239,25 @@ html.viewing, html.viewing body { overflow: hidden; }
       skyEl.style.background = 'linear-gradient(' + h.skyStops().map(function (s) { return s[1] + ' ' + (s[0] * hz).toFixed(1) + 'px'; }).join(', ') + ')';   // the hero's own stops, so the two skies can't drift apart
       ditherSky(h.skyStops(), hz, Math.round(hz + 40));
     })();
-    // The same gradient drawn by hand into a strip 8 px wide, one pixel per device pixel, each pixel rounded
-    // after a random nudge of up to a step either way, and repeated across the sky over the CSS one. Noise laid
-    // over the CSS gradient only masked its steps, since the browser had already rounded them
-    // (tests/sky-dither.mjs). Half a step is the least that hides them; the owner chose a full step.
+    // The same gradient drawn by hand into a strip and repeated across the sky over the CSS one, one pixel per
+    // device pixel, each nudged by up to half a step before rounding. Noise laid over the CSS gradient only masked
+    // its steps, since the browser had already rounded them. Each row's nudges are spread evenly and shuffled, so
+    // every row averages its true color: with plain random ones, the repeat made whole rows light or dark, which
+    // showed as new lines. The strip stays narrow so it's smaller than the title, or it becomes the largest paint.
     function ditherSky(stops, hz, cssH) {
-      var dpr = devicePixelRatio || 1, W = 8, H = Math.round(cssH * dpr), c = document.createElement('canvas');
+      var dpr = devicePixelRatio || 1, W = 16, H = Math.round(cssH * dpr), c = document.createElement('canvas');
       if (!c.toBlob) return;
       c.width = W; c.height = H;
       var g = c.getContext('2d'), im = g.createImageData(W, H), d = im.data, n = stops.length - 1;
+      var slots = []; for (var n0 = 0; n0 < W; n0++) slots.push(n0);
       var rgb = stops.map(function (s) { return s[1].match(/\d+/g).map(Number); });
       for (var y = 0; y < H; y++) {
         var f = Math.min(1, y / (hz * dpr)) * n, i = Math.min(n - 1, f | 0), k = f - i, a = rgb[i], b = rgb[i + 1];
-        for (var x = 0, o = y * W * 4; x < W; x++, o += 4) {
-          for (var ch = 0; ch < 3; ch++) d[o + ch] = a[ch] + (b[ch] - a[ch]) * k + Math.random() * 2 - 1;   // the array rounds to the nearest step
-          d[o + 3] = 255;
+        for (var ch = 0; ch < 3; ch++) {
+          for (var x = W - 1; x > 0; x--) { var r = Math.random() * (x + 1) | 0, q = slots[x]; slots[x] = slots[r]; slots[r] = q; }
+          for (x = 0; x < W; x++) d[(y * W + x) * 4 + ch] = a[ch] + (b[ch] - a[ch]) * k + (slots[x] + Math.random()) / W - .5;   // the array rounds to the nearest step
         }
+        for (x = 0; x < W; x++) d[(y * W + x) * 4 + 3] = 255;
       }
       g.putImageData(im, 0, 0);
       c.toBlob(function (blob) {

@@ -86,6 +86,20 @@ for (const s of SIZES) {
     }
     return out.join(); })()`, true);
   await new Promise((r) => setTimeout(r, 500));
+  // The sky's strip, read back: how far each whole row sits from its true color, in shades. Also whether the strip
+  // became the page's largest paint, which would move that time from the title to whenever the strip is ready.
+  const sky = JSON.parse(await ev(`(async () => { try {
+    const el = document.querySelector('.fixsky-bg'), m = /url\\("?(blob:[^")]+)/.exec(el.style.backgroundImage); if (!m) return JSON.stringify({ why: 'no strip on the sky' });
+    const im = new Image(); im.src = m[1]; await im.decode();
+    const W = im.naturalWidth, H = im.naturalHeight, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, W, H).data;
+    const f = document.querySelector('.newhero iframe'), h = f.contentWindow.hero, hz = h.cam().horizon * f.clientHeight / h.H() * devicePixelRatio;
+    const st = h.skyStops().map((s) => s[1].match(/\\d+/g).map(Number)), n = st.length - 1; let sq = 0, rows = 0;
+    for (let y = 0; y < Math.min(H, hz); y++) { const t = Math.min(1, y / hz) * n, i = Math.min(n - 1, t | 0), k = t - i;
+      for (let ch = 0; ch < 3; ch++) { let sum = 0; for (let x = 0; x < W; x++) sum += d[(y * W + x) * 4 + ch]; sq += (sum / W - st[i][ch] - (st[i + 1][ch] - st[i][ch]) * k) ** 2; rows++; } }
+    const lcp = await new Promise((r) => { new PerformanceObserver((l) => r(l.getEntries().pop())).observe({ type: 'largest-contentful-paint', buffered: true }); setTimeout(() => r(null), 1000); });
+    return JSON.stringify({ rowError: Math.sqrt(sq / rows), largest: lcp && lcp.element ? lcp.element.className : '' });
+  } catch (e) { return JSON.stringify({ why: String(e) }); } })()`, true));
   const shot = await send('Page.captureScreenshot', { format: 'png' });
   const file = path.join(outDir, `hero-${s.w}x${s.h}.png`);
   fs.writeFileSync(file, Buffer.from(shot.data, 'base64'));
@@ -93,13 +107,16 @@ for (const s of SIZES) {
   if (!drawn) problems.push(`${at}: the hero never drew (window.heroDrawnAt unset after 15 s). Open the site, check the console for a shader or script error in assets/hero/hero.html, and fix it.`);
   if (heroErr) problems.push(`${at}: the hero is ${heroErr}, not drawing live. Its frame steps down to the still on slow frames or a failed shader; check the console of assets/hero/hero.html.`);
   for (const e of errors) problems.push(`${at}: exception on the page: ${e}. Fix it in index.html or assets/hero/hero.html.`);
+  if (sky.why) problems.push(`${at}: couldn't read the sky's dithered strip (${sky.why}). ditherSky() in index.html draws it once the hero has laid out.`);
+  else if (sky.rowError > .06) problems.push(`${at}: whole rows of the sky sit ${sky.rowError.toFixed(3)} of a shade off their color (limit 0.06), which shows as lines across it. The plain gradient is 0.28 and plain random noise in an 8 px strip 0.14: the strip repeats, so a row's few pixels set the whole row. ditherSky() must spread each row's nudges evenly (slots).`);
+  if (sky.largest === 'fixsky-bg') problems.push(`${at}: the sky's strip is the page's largest paint. Chrome counts a background picture by its own size, so keep the strip (W in ditherSky()) smaller than the title.`);
   if (!title) problems.push(`${at}: no hero title (.herotext h1). The page's words are missing from index.html.`);
   if (drawn && !heroErr && away !== 'true,true,true,true') problems.push(`${at}: the hero didn't pause on blur and resume on focus (paused, resumed, from the page then from inside the hero: ${away}). index.html's checkFocus() and heroPause() decide it; heroPause must pass heroOut || heroAway.`);
-  if (!problems.some((p) => p.startsWith(at))) console.log(`  ${at}: drew, paused while unfocused, no exceptions; ${path.relative(root, file)}`);
+  if (!problems.some((p) => p.startsWith(at))) console.log(`  ${at}: drew, paused while unfocused, sky row error ${sky.rowError.toFixed(3)}, no exceptions; ${path.relative(root, file)}`);
   ws.close();
   await fetch(`http://127.0.0.1:${port}/json/close/${target.id}`);
 }
 
 await cleanup();
 if (problems.length) { console.error('✗ hero drive:\n  ' + problems.join('\n  ')); process.exit(1); }
-console.log(`✓ hero drive: the hero draws at ${SIZES.map((s) => s.w + 'x' + s.h).join(' and ')}, pauses while the window is unfocused, and throws no exceptions (screenshots in build/drives/).`);
+console.log(`✓ hero drive: the hero draws at ${SIZES.map((s) => s.w + 'x' + s.h).join(' and ')}, pauses while the window is unfocused, has no lines in its sky strip, and throws no exceptions (screenshots in build/drives/).`);
