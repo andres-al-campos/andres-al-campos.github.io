@@ -22,7 +22,7 @@ const PROJECTS = [
     repo: "https://github.com/andres-al-campos/WebTime",
     video: "img/webtime.mp4",
     poster: "img/webtime.jpg",
-    posterAt: 7.0,
+    posterAt: 13.0,
   },
   {
     name: "Ansa",
