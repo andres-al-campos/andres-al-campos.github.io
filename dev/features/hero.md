@@ -1,6 +1,6 @@
 # Hero
 
-Updated 2026-12-01 18:18, at 1.0.0.
+Updated 2026-12-01 20:45, at 1.0.0.
 
 The first screen: a field of grass in a summer breeze, seen from the shade of a tree behind you, with
 the site's words over the sky. The scene is `assets/hero/hero.html`, drawn in WebGL inside a frame;
@@ -38,6 +38,8 @@ Open the site. `./build.sh` serves it on 127.0.0.1:8770 and opens it.
 and 390x844, waits for `window.heroDrawnAt`, and fails on any exception or if the hero fell back to its
 still. ✓ line: `✓ hero drive: the hero draws at 1440x900 and 390x844 with no exceptions`. Screenshots
 land in `build/drives/`. How the scene looks and moves is judged by eye, on the Mac and a phone.
+`tests/sky-dither.mjs`, in plain `./build.sh check`, keeps the sky drawn dithered (`ditherSky()` in
+`index.html`); its failure message says why Firefox needs it.
 
 The tuning panel opens with `?panel` on `assets/hero/hero.html`; `?time=<s>` freezes the wind at a
 moment, which is how the stills are baked.
