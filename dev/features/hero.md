@@ -1,6 +1,6 @@
 # Hero
 
-Updated 2026-12-01 23:24, at 1.0.0.
+Updated 2026-12-02 02:05, at 1.0.0.
 
 The first screen: a field of grass in a summer breeze, seen from the shade of a tree behind you, with
 the site's words over the sky. The scene is `assets/hero/hero.html`, drawn in WebGL inside a frame;
@@ -28,6 +28,7 @@ the words, the sky and the sheet of cards that rises over it are `index.html`'s.
   Reduce Transparency makes it solid.
 - A chevron fades in after 2.5 s to say there's more below, and leaves once you scroll.
 - Reduced motion: the hero draws one frame and holds it.
+- Sharing the site's link shows a picture of the hero, `assets/link-preview.jpg`, with the page's title and description.
 
 ## How to get to it
 
@@ -94,6 +95,8 @@ moment, which is how the stills are baked.
 - After changing the hero's defaults, re-bake the stills with `dev/render-stills.sh <version>` (it
   needs Chrome, `cwebp` and `uv`). The version goes in the stills' address, since a browser keeps a
   decoded picture by address.
+- After changing how the hero looks or its words, remake the link's picture with `node dev/render-link-preview.mjs`. The
+  apps that show it keep the old one by address, so a new picture needs a new address in `index.html`.
 - iOS 26 Safari colors both of its bars from the page background and ignores `theme-color`. The page
   sets the background to the sky over the hero and blends it to the card blue as the sheet rises.
 - Each 10 KB in `version.js` delays the first paint about 8 ms at 20 Mbit/s and 55 ms on slow 4G,
