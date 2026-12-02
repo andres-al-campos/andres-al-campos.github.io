@@ -1,6 +1,6 @@
 # Hero
 
-Updated 2026-12-01 23:17, at 1.0.0.
+Updated 2026-12-01 23:24, at 1.0.0.
 
 The first screen: a field of grass in a summer breeze, seen from the shade of a tree behind you, with
 the site's words over the sky. The scene is `assets/hero/hero.html`, drawn in WebGL inside a frame;
@@ -78,6 +78,9 @@ moment, which is how the stills are baked.
 
 ## Gotchas
 
+- The owner still sees faint bars in the sky, on the site and in every picture of it, after the dither, and stopped
+  there on purpose ("good enough", 2026-12-01). The row check can pass while they're visible. One cause not
+  tried: the sky is drawn through 21 rounded stops, so its slope changes at each one.
 - The loading still is a compressed picture with bands of its own in its sky, and it can cover the dithered sky
   until the hero's first frame. Whether a reader sees those bands hasn't been checked.
 - Opened as a file, the browser gives the page and its hero frame different origins, and the page
