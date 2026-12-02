@@ -56,6 +56,9 @@ moment, which is how the stills are baked.
   Applies *Theirs to use*.
 - 2026-12-01 18:18, 1.0.0. With a mouse, Email shows and copies the address instead of opening a mail app, which most desktop
   readers don't use. Applies *Theirs to use*.
+- 2026-12-01 18:21, 1.0.0. The scroll arrow glides to the cards in 0.7 s, easing out, and lets go when the reader scrolls. The
+  browser's own smooth scroll took about 0.5 s but covered most of the screen in a tenth of a second and
+  felt fast; a full second felt too slow. Applies *Motion spends attention*.
 - 2026-12-01 18:18, 1.0.0. Out of view the hero freezes on its last frame rather than swapping in the still: the still is baked
   at wind time 0, so a swap would make the grass jump each time it left or came back. Applies *Motion spends attention*.
 
