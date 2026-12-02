@@ -1,0 +1,95 @@
+// Drive: the hero draws, at a laptop size and a phone size, with no exception on the page or in the hero.
+// A screenshot alone can't tell: when the hero's shader fails to compile, hero.html shows its baked still
+// instead, which looks right. So this waits for window.heroDrawnAt, set at the hero's first drawn frame.
+// Screenshots go to build/drives/ to look at by eye.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import http from 'node:http';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../..', import.meta.url));
+const outDir = path.join(root, 'build/drives');
+const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const SIZES = [{ w: 1440, h: 900, mobile: false }, { w: 390, h: 844, mobile: true }];
+const fail = async (msg) => { console.error('✗ hero drive: ' + msg); await cleanup(); process.exit(1); };
+
+if (!fs.existsSync(CHROME)) {
+  console.error(`✗ hero drive: no Chrome at ${CHROME}. Install Google Chrome, or set CHROME to a Chrome or Chromium binary.`);
+  process.exit(1);
+}
+
+// The site, served from the repo: opened as a file, the page and its hero frame get different origins.
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.jpg': 'image/jpeg',
+  '.png': 'image/png', '.mp4': 'video/mp4', '.svg': 'image/svg+xml', '.json': 'application/json' };
+const server = http.createServer((req, res) => {
+  const p = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  if (!p.startsWith(root) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+  fs.createReadStream(p).pipe(res);
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const site = `http://127.0.0.1:${server.address().port}/index.html`;
+
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'hero-drive-'));
+const gpu = process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : [];
+const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--hide-scrollbars', ...gpu, 'about:blank'], { stdio: 'ignore' });
+// Chrome keeps writing its profile for a moment after it's told to quit, so the folder is removed once it has exited.
+const exited = new Promise((r) => chrome.once('exit', r));
+async function cleanup() {
+  try { chrome.kill(); } catch {}
+  server.close();
+  await Promise.race([exited, new Promise((r) => setTimeout(r, 3000))]);
+  fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+}
+
+let port;
+for (let i = 0; i < 100 && !port; i++) {
+  await new Promise((r) => setTimeout(r, 100));
+  try { port = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch {}
+}
+if (!port) await fail("headless Chrome didn't open its debugging port within 10 s. Run the CHROME binary with --headless=new by hand to see why.");
+
+fs.mkdirSync(outDir, { recursive: true });
+const problems = [];
+for (const s of SIZES) {
+  const target = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
+  const ws = new WebSocket(target.webSocketDebuggerUrl);
+  let id = 0; const wait = {}, errors = [];
+  const send = (method, params = {}) => new Promise((r) => { const i = ++id; wait[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.id && wait[m.id]) { wait[m.id](m.result); delete wait[m.id]; }
+    if (m.method === 'Runtime.exceptionThrown') errors.push((m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text).split('\n')[0]);
+  };
+  await new Promise((r) => (ws.onopen = r));
+  await send('Runtime.enable');
+  await send('Emulation.setDeviceMetricsOverride', { width: s.w, height: s.h, deviceScaleFactor: 2, mobile: s.mobile });
+  await send('Page.navigate', { url: site });
+  const ev = async (x) => (await send('Runtime.evaluate', { returnByValue: true, expression: x })).result.value;
+  let drawn = false;
+  for (let i = 0; i < 150 && !drawn; i++) {
+    await new Promise((r) => setTimeout(r, 100));
+    drawn = await ev(`(() => { try { return !!document.querySelector('.newhero iframe').contentWindow.heroDrawnAt; } catch (e) { return false; } })()`);
+  }
+  // The hero's own exceptions (a shader that fails to compile throws inside the frame) reach the page's console too.
+  const heroErr = await ev(`(() => { try { return document.querySelector('.newhero iframe').contentWindow.document.getElementById('hero').classList.contains('still') ? 'showing its still' : ''; } catch (e) { return String(e); } })()`);
+  const title = await ev(`document.querySelector('.herotext h1')?.textContent || ''`);
+  await new Promise((r) => setTimeout(r, 500));
+  const shot = await send('Page.captureScreenshot', { format: 'png' });
+  const file = path.join(outDir, `hero-${s.w}x${s.h}.png`);
+  fs.writeFileSync(file, Buffer.from(shot.data, 'base64'));
+  const at = `${s.w}x${s.h}`;
+  if (!drawn) problems.push(`${at}: the hero never drew (window.heroDrawnAt unset after 15 s). Open the site, check the console for a shader or script error in assets/hero/hero.html, and fix it.`);
+  if (heroErr) problems.push(`${at}: the hero is ${heroErr}, not drawing live. Its frame steps down to the still on slow frames or a failed shader; check the console of assets/hero/hero.html.`);
+  for (const e of errors) problems.push(`${at}: exception on the page: ${e}. Fix it in index.html or assets/hero/hero.html.`);
+  if (!title) problems.push(`${at}: no hero title (.herotext h1). The page's words are missing from index.html.`);
+  if (!problems.some((p) => p.startsWith(at))) console.log(`  ${at}: drew, no exceptions; ${path.relative(root, file)}`);
+  ws.close();
+  await fetch(`http://127.0.0.1:${port}/json/close/${target.id}`);
+}
+
+await cleanup();
+if (problems.length) { console.error('✗ hero drive:\n  ' + problems.join('\n  ')); process.exit(1); }
+console.log(`✓ hero drive: the hero draws at ${SIZES.map((s) => s.w + 'x' + s.h).join(' and ')} with no exceptions (screenshots in build/drives/).`);
