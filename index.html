@@ -930,8 +930,27 @@ html.viewing, html.viewing body { overflow: hidden; }
 (function () {
   var c = document.querySelector('.more-down'); if (!c) return;
   setTimeout(function () { c.classList.add('on'); }, 2500);
-  // A plain #tools link jumps; the page eases down to the cards instead.
-  c.addEventListener('click', function (e) { e.preventDefault(); finish(); scrollTo({ top: document.getElementById('tools').getBoundingClientRect().top + scrollY, behavior: 'smooth' }); });
+  // A plain #tools link jumps, and the browser's smooth scroll picks its own pace: Chrome's covered most of a screen
+  // in a tenth of a second and read as too fast. So the page eases down itself, over SCROLL_T seconds, easing out,
+  // and lets go the moment the reader scrolls or presses a key.
+  var SCROLL_T = .7;   // the owner: 0.5 s (the browser's own) too fast, a full second too slow
+  var still = matchMedia('(prefers-reduced-motion: reduce)');
+  function glide(to) {
+    var from = scrollY, t0 = performance.now(), stop = false;
+    function cancel() { stop = true; }
+    ['wheel', 'touchstart', 'keydown'].forEach(function (t) { addEventListener(t, cancel, { once: true, passive: true }); });
+    (function step(now) {
+      if (stop) return;
+      var k = Math.min(1, (now - t0) / (SCROLL_T * 1000)), e = 1 - Math.pow(1 - k, 3);
+      scrollTo({ top: from + (to - from) * e, behavior: 'instant' });
+      if (k < 1) requestAnimationFrame(step);
+    })(t0);
+  }
+  c.addEventListener('click', function (e) {
+    e.preventDefault(); finish();
+    var to = document.getElementById('tools').getBoundingClientRect().top + scrollY;
+    if (still.matches) scrollTo({ top: to, behavior: 'instant' }); else glide(to);
+  });
   // Once the arrow is clicked or a card hovered, it has done its job and stays away for this visit.
   var done = false;
   function finish() { done = true; c.classList.add('gone'); }
