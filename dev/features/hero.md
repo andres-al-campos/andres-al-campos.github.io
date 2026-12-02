@@ -66,10 +66,12 @@ moment, which is how the stills are baked.
   felt fast; a full second felt too slow. Applies *Motion spends attention*.
 - 2026-12-01 18:18, 1.0.0. Out of view the hero freezes on its last frame rather than swapping in the still: the still is baked
   at wind time 0, so a swap would make the grass jump each time it left or came back. Applies *Motion spends attention*.
-- 2026-12-01 21:39, 1.0.0. The sky is dithered: the page draws it into a strip with each pixel nudged up to half a shade before
+- 2026-12-01 22:01, 1.0.0. The sky is dithered: the page draws it into a strip with each pixel nudged up to a shade either way before
   rounding, since Floorp drew the plain gradient in stripes. It runs after the first paint, the hero's first
   frame and the load event (7 ms on the Mac, 14 ms with the CPU 4x slower), so loading isn't slower; the
-  owner: "if it makes the loading slower it's not worth it". A wider spray (±1, ±1.5) was put up as a trial and not taken.
+  owner: "if it makes the loading slower it's not worth it". The spray is ±1 shade, not the textbook ±½: the sky showed most while
+  scrolling, and a wider spray should survive the browser blending rows as it moves (untested). ±1.5 was
+  tried and not taken.
 
 ## Gotchas
 

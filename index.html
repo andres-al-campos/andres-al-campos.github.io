@@ -233,8 +233,9 @@ html.viewing, html.viewing body { overflow: hidden; }
       ditherSky(h.skyStops(), hz, Math.round(hz + 40));
     })();
     // The same gradient drawn by hand into a strip 8 px wide, one pixel per device pixel, each pixel rounded
-    // after a random nudge of up to half a step, and repeated across the sky over the CSS one. Noise laid over
-    // the CSS gradient only masked its steps, since the browser had already rounded them (tests/sky-dither.mjs).
+    // after a random nudge of up to a step either way, and repeated across the sky over the CSS one. Noise laid
+    // over the CSS gradient only masked its steps, since the browser had already rounded them
+    // (tests/sky-dither.mjs). Half a step is the least that hides them; the owner chose a full step.
     function ditherSky(stops, hz, cssH) {
       var dpr = devicePixelRatio || 1, W = 8, H = Math.round(cssH * dpr), c = document.createElement('canvas');
       if (!c.toBlob) return;
@@ -244,7 +245,7 @@ html.viewing, html.viewing body { overflow: hidden; }
       for (var y = 0; y < H; y++) {
         var f = Math.min(1, y / (hz * dpr)) * n, i = Math.min(n - 1, f | 0), k = f - i, a = rgb[i], b = rgb[i + 1];
         for (var x = 0, o = y * W * 4; x < W; x++, o += 4) {
-          for (var ch = 0; ch < 3; ch++) d[o + ch] = a[ch] + (b[ch] - a[ch]) * k + Math.random() - .5;   // the array rounds to the nearest step
+          for (var ch = 0; ch < 3; ch++) d[o + ch] = a[ch] + (b[ch] - a[ch]) * k + Math.random() * 2 - 1;   // the array rounds to the nearest step
           d[o + 3] = 255;
         }
       }
