@@ -230,7 +230,32 @@ html.viewing, html.viewing body { overflow: hidden; }
       var hz = h.cam().horizon * f0.clientHeight / h.H();
       skyEl.style.height = Math.round(hz + 40) + 'px';   // the hills and grass cover the rest
       skyEl.style.background = 'linear-gradient(' + h.skyStops().map(function (s) { return s[1] + ' ' + (s[0] * hz).toFixed(1) + 'px'; }).join(', ') + ')';   // the hero's own stops, so the two skies can't drift apart
+      ditherSky(h.skyStops(), hz, Math.round(hz + 40));
     })();
+    // The same gradient drawn by hand into a strip 8 px wide, one pixel per device pixel, each pixel rounded
+    // after a random nudge of up to half a step, and repeated across the sky over the CSS one. Noise laid over
+    // the CSS gradient only masked its steps, since the browser had already rounded them (tests/sky-dither.mjs).
+    function ditherSky(stops, hz, cssH) {
+      var dpr = devicePixelRatio || 1, W = 8, H = Math.round(cssH * dpr), c = document.createElement('canvas');
+      if (!c.toBlob) return;
+      c.width = W; c.height = H;
+      var g = c.getContext('2d'), im = g.createImageData(W, H), d = im.data, n = stops.length - 1;
+      var rgb = stops.map(function (s) { return s[1].match(/\d+/g).map(Number); });
+      for (var y = 0; y < H; y++) {
+        var f = Math.min(1, y / (hz * dpr)) * n, i = Math.min(n - 1, f | 0), k = f - i, a = rgb[i], b = rgb[i + 1];
+        for (var x = 0, o = y * W * 4; x < W; x++, o += 4) {
+          for (var ch = 0; ch < 3; ch++) d[o + ch] = a[ch] + (b[ch] - a[ch]) * k + Math.random() - .5;   // the array rounds to the nearest step
+          d[o + 3] = 255;
+        }
+      }
+      g.putImageData(im, 0, 0);
+      c.toBlob(function (blob) {
+        if (!blob) return;
+        skyEl.style.backgroundImage = 'url(' + URL.createObjectURL(blob) + '), ' + skyEl.style.backgroundImage;
+        skyEl.style.backgroundSize = W / dpr + 'px ' + cssH + 'px, auto';
+        skyEl.style.backgroundRepeat = 'repeat-x, no-repeat';
+      });
+    }
   }
   // Bakes the blur and saturation into a copy of the still. The still is stacked three high before blurring
   // and widened past both sides, so the blur reaches across each repeat and off the edges without darkening them.
