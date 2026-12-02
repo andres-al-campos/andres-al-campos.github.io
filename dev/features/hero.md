@@ -56,6 +56,9 @@ moment, which is how the stills are baked.
   Applies *Theirs to use*.
 - 2026-12-01 18:18, 1.0.0. With a mouse, Email shows and copies the address instead of opening a mail app, which most desktop
   readers don't use. Applies *Theirs to use*.
+- 2026-12-01 18:53, 1.0.0. The hero fills the whole first screen, with no card showing, though the seed asks for each tool in a
+  few seconds. The arrow says there's more below; the owner, asked whether to show more of the cards:
+  "its good the way it is. the arrow does the work".
 - 2026-12-01 18:21, 1.0.0. The scroll arrow glides to the cards in 0.7 s, easing out, and lets go when the reader scrolls. The
   browser's own smooth scroll took about 0.5 s but covered most of the screen in a tenth of a second and
   felt fast; a full second felt too slow. Applies *Motion spends attention*.
