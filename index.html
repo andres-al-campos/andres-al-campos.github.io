@@ -206,13 +206,20 @@ html.viewing, html.viewing body { overflow: hidden; }
   window.afterHero = function (fn) { if (heroWaiters) heroWaiters.push(fn); else fn(); };
   function heroDone() { var ws = heroWaiters; if (!ws) return; heroWaiters = null; ws.forEach(function (fn) { fn(); }); }
   setTimeout(heroDone, 4000);
-  // Kept, so a page loaded already scrolled past the hero pauses it once it has loaded.
-  var heroOut = false;
-  window.heroPause = function (out) { if (out != null) heroOut = out; var h = f0.contentWindow && f0.contentWindow.hero; if (h && h.pause) h.pause(heroOut); };
+  // Kept, so a page loaded already scrolled past the hero pauses it once it has loaded. The hero also rests while
+  // the browser window isn't focused (the owner: "when the browser is unfocused it should pause too"). Clicking the
+  // hero moves focus into its frame, which blurs this window too, so the test is whether the page or a frame in
+  // it has focus. It starts as focused: a browser that reported no focus at load and never fired focus would
+  // leave the hero frozen, where this way the worst case is a hero that draws unwatched.
+  var heroOut = false, heroAway = false;
+  window.heroPause = function (out) { if (out != null) heroOut = out; var h = f0.contentWindow && f0.contentWindow.hero; if (h && h.pause) h.pause(heroOut || heroAway); };
+  function checkFocus() { setTimeout(function () { var away = !document.hasFocus(); if (away !== heroAway) { heroAway = away; heroPause(); } }); }
+  addEventListener('blur', checkFocus); addEventListener('focus', checkFocus);
   (function wait() {
     var w = f0.contentWindow;
     if (!(w && (w.heroDrawnAt || w.NOGL))) return setTimeout(wait, 30);
     heroDone(); heroPause();
+    w.addEventListener('blur', checkFocus); w.addEventListener('focus', checkFocus);   // focus can leave from inside the hero, too
     if (w.NOGL) return;   // no drawing at all: the still stays, as the hero's own does
     // The hero's first frame is the still's own picture, so it simply covers the still, which can go.
     requestAnimationFrame(function () { still.remove(); });

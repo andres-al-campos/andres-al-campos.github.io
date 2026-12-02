@@ -1,6 +1,6 @@
 # Hero
 
-Updated 2026-12-01 20:45, at 1.0.0.
+Updated 2026-12-01 22:05, at 1.0.0.
 
 The first screen: a field of grass in a summer breeze, seen from the shade of a tree behind you, with
 the site's words over the sky. The scene is `assets/hero/hero.html`, drawn in WebGL inside a frame;
@@ -22,7 +22,8 @@ the words, the sky and the sheet of cards that rises over it are `index.html`'s.
   baked at. The cards' posters wait for that first frame (`afterHero`), or 4 s if it stalls.
 - The hero steps its quality down by itself when frames come slowly, down to the still.
 - Out of view it freezes on its last frame and does no GPU work. With one card across, it keeps
-  drawing while the first card is on screen.
+  drawing while the first card is on screen. It also freezes while the browser window isn't focused or the
+  tab is in the background, and picks up where it stopped.
 - The sheet rises over the hero: its glass is the painted grass blurred under the cards' deep blue.
   Reduce Transparency makes it solid.
 - A chevron fades in after 2.5 s to say there's more below, and leaves once you scroll.
@@ -36,7 +37,8 @@ Open the site. `./build.sh` serves it on 127.0.0.1:8770 and opens it.
 
 `./build.sh check --drives` runs `tests/drives/hero.mjs`: headless Chrome loads the page at 1440x900
 and 390x844, waits for `window.heroDrawnAt`, and fails on any exception or if the hero fell back to its
-still. ✓ line: `✓ hero drive: the hero draws at 1440x900 and 390x844 with no exceptions`. Screenshots
+still, or if the hero doesn't pause on a faked blur and resume on focus. ✓ line: `✓ hero drive: the hero
+draws at 1440x900 and 390x844, pauses while the window is unfocused, and throws no exceptions`. Screenshots
 land in `build/drives/`. How the scene looks and moves is judged by eye, on the Mac and a phone.
 `tests/sky-dither.mjs`, in plain `./build.sh check`, keeps the sky drawn dithered (`ditherSky()` in
 `index.html`); its failure message says why Firefox needs it.
