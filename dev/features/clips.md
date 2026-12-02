@@ -1,6 +1,6 @@
 # Demo clips
 
-Updated 2026-11-16 03:02, at 1.0.0.
+Updated 2026-12-02 13:36, at 1.0.0.
 
 The short recordings on each card (`img/<tool>.mp4`, with a poster `img/<tool>.jpg`
 and its time in `assets/projects.js` as `posterAt`). Each is recorded live from the real app
@@ -80,6 +80,8 @@ No check yet. Each clip is judged by watching it.
 
 ## Gotchas
 
+- The recorder films the window where it really is, read after it opens: with a second display, Chromium opens
+  there whatever position it was given, and a take aimed at the main display films whatever is on it.
 - Clicks sent through Playwright don't move the browser's focus, so the address bar
   stays highlighted; `page.bringToFront()` fixes it.
 - A scroll wheel scrolls whatever is under the pointer: glide to the column that should
