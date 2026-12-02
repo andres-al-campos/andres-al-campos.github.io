@@ -83,13 +83,13 @@ const PROJECTS = [
     name: "ReSign",
     tagline: "Keep your vibe-coded iOS apps from expiring.",
     blurb:
-      "Sideloaded apps stop opening when their signature runs out. ReSign watches your Xcode projects from the menu bar and re‑signs each app with a fresh build before it expires. If Xcode has signed you out or your iPhone is out of reach, it warns you and rebuilds the app on its own as soon as it can.",
+      "Sideloaded apps stop opening when their signature runs out. ReSign watches your Xcode projects from the menu bar and re‑signs each app with a fresh build as soon as it runs out. If Xcode has signed you out or your iPhone is out of reach, it warns you and rebuilds the app on its own as soon as it can.",
     tags: ["Swift", "macOS"],
     repo: "https://github.com/andres-al-campos/ReSign",
     slides: [
       { src: "img/resign-1.jpg", caption: "Apps on a free Apple account stop opening 7 days after they're built. Ansa has a day left." },
       { src: "img/resign-2.jpg", caption: "ReSign rebuilds it and reinstalls it on the iPhone." },
-      { src: "img/resign-3.jpg", caption: "Ansa is good for another 7 days. Left alone, ReSign does this 2 hours before expiry." },
+      { src: "img/resign-3.jpg", caption: "Ansa is good for another 7 days. Left alone, ReSign does this a minute after it expires." },
       { src: "img/resign-4.jpg", caption: "Set once: the folder it watches and the phone it installs to." },
     ],
   },
@@ -108,7 +108,7 @@ const PROJECTS = [
     name: "Etymon",
     tagline: "Find the word that links a set of words.",
     blurb:
-      "Give it cat and lion and it finds the words close to both, with the path it walked to each: lion, leopard, cats. It's for word games, brainstorming, or naming the category a list belongs to. It runs a quick overlap of nearest neighbors and a deeper walk through a graph of word embeddings, then ranks every candidate by its strongest link.",
+      "Give it cat and lion and it finds the words close to both, with the path it walked to each: lion, leopard, cats. It's for word games, brainstorming, or naming the category a list belongs to. It runs a quick overlap of nearest neighbors and a deeper walk through a graph of word embeddings, then ranks every candidate by its weakest link.",
     tags: ["Python", "local server", "CLI", "embeddings", "graph search"],
     repo: "https://github.com/andres-al-campos/Etymon",
     video: "img/etymon.mp4",
