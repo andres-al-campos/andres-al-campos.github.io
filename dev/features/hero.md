@@ -52,9 +52,10 @@ moment, which is how the stills are baked.
 - 2026-12-01 18:18, 1.0.0. The body says the relief, not what caused it. "One less thing" is the hook, and the lines after it
   finish it: to think about, to make time for, to spend energy on. The owner: "you're naming the things
   that cause the weight, not the feeling of having it lifted." Applies *The hero is one moment under a tree*.
-- 2026-12-01 18:18, 1.0.0. The last line, "Let's take one off yours.", is the call to action, right above the Email link: an
-  offer to work together that mirrors "off my mind" in the line before. "Tell me what's on yours" was
-  the softer runner-up.
+- 2026-12-02 20:00, 1.0.0. The last line, "Let's take something off yours.", is the call to action, right above the Email link: an
+  offer to work together that mirrors "off my mind" in the line before. It was "Let's take one off yours."; the
+  owner found the left-out noun not "super easy to read", and after "Each of these tools" the "one" could be a
+  tool. "Tell me what's on yours" was the softer runner-up.
 - 2026-12-01 18:18, 1.0.0. The links are white, underlined on hover with a mouse and from the start on a touch screen, where
   there's no hover to show them. The titles' amber was tried on the words and on the underline: on the
   bright sky it nearly vanished (about 1.2:1). Icons and outlined pills were tried and dropped.
