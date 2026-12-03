@@ -48,8 +48,8 @@
 .newhero { position: relative; }
 .more-down { position: absolute; left: 50%; bottom: 54px; z-index: 2; width: 64px; height: 44px; margin-left: -32px; display: grid; place-items: center;
   opacity: 0; transform: translateY(-10px); transition: opacity .9s cubic-bezier(.2, .7, .2, 1), transform .9s cubic-bezier(.2, .7, .2, 1); pointer-events: none; }
-.more-down.on { opacity: .85; transform: none; pointer-events: auto; }
-.more-down.on.gone { opacity: 0; pointer-events: none; transition-duration: .3s; }
+.more-down.on { opacity: .85; transform: none; }
+.more-down.on.gone { opacity: 0; transition-duration: .3s; }
 .more-down svg { width: 40px; height: 24px; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .35)); }
 @media (prefers-reduced-motion: reduce) { .more-down { transform: none; transition: opacity .9s; } }
 /* The sheet's glass. */
@@ -194,14 +194,14 @@ html.viewing, html.viewing body { overflow: hidden; }
 </head>
 <body>
 
-<div class="newhero"><a class="more-down" href="#tools" aria-label="See the tools"><svg viewBox="0 0 40 24" aria-hidden="true"><path d="M6 8l14 8 14-8"/></svg></a><div class="herostill"></div><iframe src="assets/hero/hero.html?nosky" title="A field of grass in the wind, seen from under a tree" aria-hidden="true" tabindex="-1"></iframe>
+<div class="newhero"><div class="more-down" aria-hidden="true"><svg viewBox="0 0 40 24"><path d="M6 8l14 8 14-8"/></svg></div><div class="herostill"></div><iframe src="assets/hero/hero.html?nosky" title="A field of grass in the wind, seen from under a tree" aria-hidden="true" tabindex="-1"></iframe>
 <div class="herotext">
   <p class="who">Alex Campos</p>
   <h1>One less thing.</h1>
   <p class="sub"><span>To think about.</span> <span>To make time for.</span> <span>To spend energy on.</span><br>Each of these tools took something off my mind.<br>Let’s take one off yours.</p>
   <p class="links"><a href="https://github.com/andres-al-campos">GitHub</a><a class="email" href="mailto:andres.al.campos@gmail.com">Email</a><span class="copied" aria-live="polite"></span></p>
 </div></div>
-<div class="sheetwrap"><div class="sheet" id="tools">
+<div class="sheetwrap"><div class="sheet">
 <script>
 (function () {
   var f0 = document.querySelector('.newhero iframe');
@@ -975,28 +975,7 @@ html.viewing, html.viewing body { overflow: hidden; }
 (function () {
   var c = document.querySelector('.more-down'); if (!c) return;
   setTimeout(function () { c.classList.add('on'); }, 2500);
-  // A plain #tools link jumps, and the browser's smooth scroll picks its own pace: Chrome's covered most of a screen
-  // in a tenth of a second and read as too fast. So the page eases down itself, over SCROLL_T seconds, easing out,
-  // and lets go the moment the reader scrolls or presses a key.
-  var SCROLL_T = .7;   // the owner: 0.5 s (the browser's own) too fast, a full second too slow
-  var still = matchMedia('(prefers-reduced-motion: reduce)');
-  function glide(to) {
-    var from = scrollY, t0 = performance.now(), stop = false;
-    function cancel() { stop = true; }
-    ['wheel', 'touchstart', 'keydown'].forEach(function (t) { addEventListener(t, cancel, { once: true, passive: true }); });
-    (function step(now) {
-      if (stop) return;
-      var k = Math.min(1, (now - t0) / (SCROLL_T * 1000)), e = 1 - Math.pow(1 - k, 3);
-      scrollTo({ top: from + (to - from) * e, behavior: 'instant' });
-      if (k < 1) requestAnimationFrame(step);
-    })(t0);
-  }
-  c.addEventListener('click', function (e) {
-    e.preventDefault(); finish();
-    var to = document.getElementById('tools').getBoundingClientRect().top + scrollY;
-    if (still.matches) scrollTo({ top: to, behavior: 'instant' }); else glide(to);
-  });
-  // Once the arrow is clicked or a card hovered, it has done its job and stays away for this visit.
+  // Once a card is hovered, it has done its job and stays away for this visit.
   var done = false;
   function finish() { done = true; c.classList.add('gone'); }
   addEventListener('scroll', function () { if (!done) c.classList.toggle('gone', scrollY > 40); }, { passive: true });

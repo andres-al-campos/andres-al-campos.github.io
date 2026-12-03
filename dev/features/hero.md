@@ -64,9 +64,8 @@ moment, which is how the stills are baked.
 - 2026-12-01 18:53, 1.0.0. The hero fills the whole first screen, with no card showing, though the seed asks for each tool in a
   few seconds. The arrow says there's more below; the owner, asked whether to show more of the cards:
   "its good the way it is. the arrow does the work".
-- 2026-12-01 18:21, 1.0.0. The scroll arrow glides to the cards in 0.7 s, easing out, and lets go when the reader scrolls. The
-  browser's own smooth scroll took about 0.5 s but covered most of the screen in a tenth of a second and
-  felt fast; a full second felt too slow. Applies *Motion spends attention*.
+- 2026-12-02 19:55, 1.0.0. The scroll arrow is a sign, not a button: clicking it does nothing. It used to glide down to the cards;
+  the owner: "the arrow should not scroll you down on click".
 - 2026-12-01 18:18, 1.0.0. Out of view the hero freezes on its last frame rather than swapping in the still: the still is baked
   at wind time 0, so a swap would make the grass jump each time it left or came back. Applies *Motion spends attention*.
 - 2026-12-01 23:17, 1.0.0. The sky is dithered: the page draws it into a strip 16 px wide, each pixel nudged up to half a shade
