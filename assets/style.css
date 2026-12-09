@@ -329,6 +329,29 @@ main {
 /* No hover to reveal it on a touch screen, so the cue is always there. */
 @media (hover: none) { .expand { opacity: .9; } }
 
+/* The play mark sits at the centre, where the eye lands on a picture, in the expand cue's chip. */
+.cplay {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(11, 13, 18, .72);
+  border: 1px solid var(--line);
+  opacity: .9;
+  transition: opacity .2s ease-out;
+  pointer-events: none;
+}
+
+/* The triangle's weight sits left of its box, so it is nudged right to look centred. */
+.cplay svg { width: 22px; height: 22px; margin-left: 3px; fill: var(--ink); }
+
+.clipbox.playing .cplay { opacity: 0; }
+
 /* A card of stills says how many there are, at the bottom centre where it's
    seen without hunting for it. */
 .scount {

@@ -514,8 +514,14 @@ html.viewing, html.viewing body { overflow: hidden; }
     box.setAttribute('aria-label', 'Watch the ' + p.name + ' demo larger');
     var cue = el('span', 'expand');
     cue.innerHTML = EXPAND;
+    // The poster alone reads as a screenshot: the play mark says it's a clip, and leaves while it plays.
+    var mark = el('span', 'cplay');
+    mark.innerHTML = PLAY;
     box.appendChild(v);
+    box.appendChild(mark);
     box.appendChild(cue);
+    v.addEventListener('playing', function () { box.classList.add('playing'); });
+    v.addEventListener('pause', function () { box.classList.remove('playing'); });
     box.addEventListener('click', function () {
       // A phone has no room for a larger view: hand the clip to the system's
       // own full-screen player, which can turn to landscape.
