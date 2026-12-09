@@ -1,6 +1,6 @@
 # Demo clips
 
-Updated 2026-12-02 13:36, at 1.0.0.
+Updated 2026-12-09 13:21, at 1.0.0.
 
 The short recordings on each card (`img/<tool>.mp4`, with a poster `img/<tool>.jpg`
 and its time in `assets/projects.js` as `posterAt`). Each is recorded live from the real app
@@ -11,6 +11,7 @@ gitignored.
 
 - A clip shows a tool's main use in 20 to 30 seconds, muted, with a drawn pointer.
 - Sped-up stretches carry a speed badge, or a clock where the time of day is the point.
+- A play mark sits at the centre of each poster, so a still reads as a clip, and fades out while it plays.
 
 ## How to get to it
 
