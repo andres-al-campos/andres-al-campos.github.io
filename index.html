@@ -194,13 +194,13 @@ html.viewing, html.viewing body { overflow: hidden; }
 </head>
 <body>
 
-<div class="newhero"><div class="more-down" aria-hidden="true"><svg viewBox="0 0 40 24"><path d="M6 8l14 8 14-8"/></svg></div><div class="herostill"></div><iframe src="assets/hero/hero.html?nosky" title="A field of grass in the wind, seen from under a tree" aria-hidden="true" tabindex="-1"></iframe>
+<header class="newhero"><div class="more-down" aria-hidden="true"><svg viewBox="0 0 40 24"><path d="M6 8l14 8 14-8"/></svg></div><div class="herostill"></div><iframe src="assets/hero/hero.html?nosky" title="A field of grass in the wind, seen from under a tree" aria-hidden="true" tabindex="-1"></iframe>
 <div class="herotext">
   <p class="who">Alex Campos</p>
   <h1>One less thing.</h1>
   <p class="sub"><span>To think about.</span> <span>To make time for.</span> <span>To spend energy on.</span><br>Each of these tools took one thing off my mind.<br>Let’s take something off yours.</p>
   <p class="links"><a href="https://github.com/andres-al-campos">GitHub</a><a class="email" href="mailto:andres.al.campos@gmail.com">Email</a><span class="copied" aria-live="polite"></span></p>
-</div></div>
+</div></header>
 <div class="sheetwrap"><div class="sheet">
 <script>
 (function () {
@@ -583,10 +583,12 @@ html.viewing, html.viewing body { overflow: hidden; }
 
     var box = el('button', 'clipbox');
     box.type = 'button';
-    box.setAttribute('aria-label', 'See the ' + p.name + ' screenshots larger');
     var cue = el('span', 'expand');
     cue.innerHTML = EXPAND;
     var count = el('span', 'scount', '1 / ' + n);
+    // The name carries the visible count too, so a speech user can say what they see (WCAG 2.5.3).
+    function name() { box.setAttribute('aria-label', 'See the ' + p.name + ' screenshots larger, ' + count.textContent); }
+    name();
     box.appendChild(img);
     box.appendChild(cue);
     box.appendChild(count);
@@ -607,6 +609,7 @@ html.viewing, html.viewing body { overflow: hidden; }
       at = Math.max(0, Math.min(n - 1, i));
       img.src = p.slides[at].src;
       count.textContent = (at + 1) + ' / ' + n;
+      name();
       l.disabled = at === 0;
       r.disabled = at === n - 1;
     }
