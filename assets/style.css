@@ -132,7 +132,7 @@ main {
 }
 
 .links a:hover::after { transform: scaleX(1); transform-origin: left; opacity: .9; }
-.links a:focus-visible { outline: 2px solid var(--amber); outline-offset: 4px; border-radius: 3px; }
+.links a:focus-visible { outline: auto; outline-offset: 4px; border-radius: 3px; }
 
 /* ---- filter pill ---- */
 
@@ -202,7 +202,7 @@ main {
 }
 .row:hover .namelink { text-decoration-color: currentColor; }
 .namelink:hover { color: color-mix(in srgb, var(--amber) 80%, white); }
-.namelink:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+.namelink:focus-visible { outline: auto; outline-offset: 3px; }
 @media (hover: none) {
   .namelink { text-decoration-color: currentColor; }
 }
@@ -296,7 +296,7 @@ main {
   cursor: pointer;
 }
 
-.clipbox:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+.clipbox:focus-visible { outline: auto; outline-offset: 3px; }
 
 .expand {
   position: absolute;
@@ -453,7 +453,7 @@ main {
 
 .sarrow:disabled { visibility: hidden; }
 .sarrow:hover { color: var(--ink); }
-.sarrow:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.sarrow:focus-visible { outline: auto; outline-offset: 2px; }
 
 .scap {
   flex: 1;
@@ -493,7 +493,7 @@ main {
 }
 
 .vplay svg { width: 14px; height: 14px; fill: currentColor; }
-.vplay:focus-visible, .vseek:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.vplay:focus-visible, .vseek:focus-visible { outline: auto; outline-offset: 2px; }
 
 .vseek {
   flex: 1;
@@ -552,7 +552,7 @@ main {
 }
 
 .vclose:hover { color: var(--ink); }
-.vclose:focus-visible { outline: 2px solid var(--amber); }
+.vclose:focus-visible { outline: auto; }
 
 .blurb {
   margin: 9px 0 0;
