@@ -1,6 +1,6 @@
 # Hero
 
-Updated 2026-12-02 02:05, at 1.0.0.
+Updated 2026-12-20 16:55, at 1.0.0.
 
 The first screen: a field of grass in a summer breeze, seen from the shade of a tree behind you, with
 the site's words over the sky. The scene is `assets/hero/hero.html`, drawn in WebGL inside a frame;
@@ -13,8 +13,9 @@ the words, the sky and the sheet of cards that rises over it are `index.html`'s.
 - Thirds: the title sits on the upper third and the field's edge on the lower; the shade holds still
   when the horizon moves. On a phone the shade is half its laptop width at full depth, so its edge
   spans the screen.
-- The words: the name, "One less thing.", three short lines, two closing lines ending on the call to
-  action, then the GitHub and Email links.
+- The words: the name and the role "design technologist", "One less thing.", three short lines, two closing
+  lines ending on the call to action, then the GitHub and Email links. On a portrait screen the role takes
+  its own line under the name.
 - Email, with a mouse, swaps the word for the address, copies it and says "Copied" (or selects it and
   says to press ⌘C if the copy fails). On a touch screen it opens the mail app.
 - First paint: a tiny still from `assets/hero/stills/version.js` paints with the page, the full still
@@ -65,6 +66,12 @@ moment, which is how the stills are baked.
 - 2026-12-01 18:53, 1.0.0. The hero fills the whole first screen, with no card showing, though the seed asks for each tool in a
   few seconds. The arrow says there's more below; the owner, asked whether to show more of the cards:
   "its good the way it is. the arrow does the work".
+- 2026-12-20 16:55, 1.0.0. The name line carries the role, "design technologist", at the name's size, so "One less thing." stays the
+  loudest thing there. The owner makes internal tools and prototypes at a design group, and that title is the one
+  sources tie to that work. "Creative technologist" was set aside as the broadest and least settled title,
+  often read as agency or installation work; "design engineer" as the title for shipping a product's polished
+  UI, which the cards (tools more than interfaces) don't yet show. The one-line pitch is in the page's
+  descriptions, not the hero body, whose copy is settled. Applies *Only the subject draws the eye*.
 - 2026-12-02 19:55, 1.0.0. The scroll arrow is a sign, not a button: clicking it does nothing. It used to glide down to the cards;
   the owner: "the arrow should not scroll you down on click".
 - 2026-12-01 18:18, 1.0.0. Out of view the hero freezes on its last frame rather than swapping in the still: the still is baked
