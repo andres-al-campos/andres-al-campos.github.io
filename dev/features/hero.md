@@ -75,7 +75,7 @@ moment, which is how the stills are baked.
 - 2026-12-02 19:55, 1.0.0. The scroll arrow is a sign, not a button: clicking it does nothing. It used to glide down to the cards;
   the owner: "the arrow should not scroll you down on click".
 - 2026-12-01 18:18, 1.0.0. Out of view the hero freezes on its last frame rather than swapping in the still: the still is baked
-  at wind time 0, so a swap would make the grass jump each time it left or came back. Applies *Motion spends attention*.
+  at wind time 0, so a swap would make the grass jump each time it left or came back. Applies *Use motion only where the user should look*.
 - 2026-12-01 23:17, 1.0.0. The sky is dithered: the page draws it into a strip 16 px wide, each pixel nudged up to half a shade
   before rounding, since headless Floorp drew the plain gradient in stripes. Each row's nudges are spread
   evenly and shuffled. With plain random ones the repeat made whole rows light or dark, and the sky showed

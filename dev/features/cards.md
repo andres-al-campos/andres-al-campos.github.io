@@ -75,8 +75,8 @@ phone.
   this is how most image viewers do it. Applies *Theirs to use*.
 - 2026-10-24 20:52, 1.0.0. ReSign sits before Etymon.
 - 2026-12-20 16:55, 1.0.0. The tags are 13 px, and the card names and "see all" are padded to a 24 px target. At 11.5 px the tags were hard
-  to read, and the links were 19 px tall, under WCAG 2.2 AA's 24 px minimum. Applies *The design system decides
-  the look*.
+  to read, and the links were 19 px tall, under WCAG 2.2 AA's 24 px minimum. Applies *Set looks in the
+  design system*.
 
 ## Gotchas
 
