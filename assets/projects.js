@@ -17,7 +17,7 @@ const PROJECTS = [
     name: "WebTime",
     tagline: "Spend your browsing time on purpose.",
     blurb:
-      "A browser extension that turns browsing into sessions you start on purpose. When a session ends, the site rests for a cooldown; end one early and the unused time rolls over. The tools are strict enough to actually lower usage and lenient enough that you keep the extension installed.",
+      "A browser extension that turns browsing into sessions you start on purpose. When a session ends, the site goes on cooldown; end one early and the unused time rolls over. The tools are strict enough to actually lower usage and lenient enough that you keep the extension installed.",
     tags: ["TypeScript", "browser extension"],
     repo: "https://github.com/andres-al-campos/WebTime",
     video: "img/webtime.mp4",
