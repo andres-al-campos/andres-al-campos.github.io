@@ -306,7 +306,7 @@ function bladeCols() { return [P.cShade, P.cMid, P.cLit, P.cThru]; }
 // own width (half a degree, so a gap 6 m up makes a spot 6 cm across), which turns every gap into
 // a round spot of light, and the screen looks up each pixel's patch of ground in the map.
 var castWind = [1, 0], castSegN = 0, castNT = null, NTW = 256;
-var sgl = null, castP = {}, castN = 0, castBox = null, castH = 6, CASTN = 1024;
+var sgl = null, castP = {}, castN = 0, castBox = null, castH = 6, CASTN = 512;   // the shade is blurred anyway, and at 1024 drawing it took over twice as long
 function withGL(ctx, fn) { var g0 = gl; gl = ctx; try { return fn(); } finally { gl = g0; } }
 function castTex(g) {
   var t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t);
