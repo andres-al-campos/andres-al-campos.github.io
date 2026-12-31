@@ -28,7 +28,7 @@ const PROJECTS = [
     name: "Ansa",
     tagline: "Turn a big task into a next step you can do.",
     blurb:
-      "A to-do list where every task is a tree. Zoom in to focus on the steps you can do now, then zoom out to see the big picture. Each branch shows the progress of everything under it. It runs on Mac and iPhone, and AI agents can use it too.",
+      "A to-do list where any task can hold more tasks, as deep as you need. Zoom in to focus on the steps you can do now, then zoom out to see the big picture. Each branch shows the progress of everything under it. It runs on Mac and iPhone, and AI agents can use it too.",
     tags: ["TypeScript", "React", "Swift", "Electron", "SQLite", "MCP"],
     repo: "https://github.com/andres-al-campos/Ansa",
     video: "img/ansa.mp4",
